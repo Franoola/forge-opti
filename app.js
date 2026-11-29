@@ -177,36 +177,11 @@ const DEFAULT_STATE = {
   fairy_lvl: 20.0,
   target_build: "Post-Quantum Ranged (Fairy)",
   items: [
-    "Primitive, 2970000h, 25.6as, 19.4sd",
-    "Primitive, 1580000h, 27.9as, 75cd",
-    "Primitive, 197000d, 19.4dc, 55.3cd",
-    "Primitive, 397000d, 38.3as, 10.2cc",
-    "Primitive, 239000d, 39.8as, 21.4sd",
-    "R, Space, 243000d, 75.6cd, 5.84rd",
-    "Primitive, 1880000h, 39.7as, 22.2sd",
-    "Primitive, 1840000h, 67.2cd, 33.1as",
-    "Common, 3015000h, 381000d, 19.1ls",
-    "Legendary, 1040000h, 406000d, 16.6ls, 79.8cd",
-    "Legendary, 696000h, 270000d, 27.6sd, 13.7dmg",
-    "Ultimate, 3480000h, 1350000d, 34.4cd, 7.71rd"
+    "", "", "", "", "", "",
+    "", "", "", "", "", ""
   ],
-  mount_storage: [
-    "Common, 3050000h, 381000d, 19.1ls",
-    "Rare, 81600h, 10200d, 37.1as",
-    "Common, 3500000h, 438000d, 71.6cd",
-    "Common, 3010000h, 377000d, 19.9dc",
-    "Common, 2440000h, 306000d, 28sd"
-  ],
-  pet_storage: [
-    "Legendary, 1040000h, 406000d, 16.6ls, 79.8cd",
-    "Legendary, 696000h, 270000d, 27.6sd, 13.7dmg",
-    "Legendary, 1390000h, 180000d, 18.9dc, 67.6cd",
-    "Legendary, 1390000h, 180000d, 11.4cc, 23.8sd",
-    "Legendary, 1390000h, 180000d, 3.77ls, 68.4cd",
-    "Legendary, 696000h, 270000d, 19.8dc, 1.99dmg",
-    "Legendary, 696000h, 270000d, 60.7cd, 27sd",
-    "Ultimate, 3480000h, 1350000d, 34.4cd, 7.71rd"
-  ]
+  mount_storage: [],
+  pet_storage: []
 };
 
 // Global Application State
@@ -992,7 +967,7 @@ function runMarginalSimulation() {
   const testItemStr = constructItemStringFromCalibrationForm(isWeapon, isHybrid);
 
   const res = simulateDpsWithItem(currentCalibrationSlot, testItemStr);
-  const dpsDiff = ((res.newRealDps / res.oldRealDps) - 1.0) * 100.0;
+  const dpsDiff = res.oldRealDps > 0 ? (((res.newRealDps / res.oldRealDps) - 1.0) * 100.0) : 0.0;
   const sign = dpsDiff >= 0 ? "+" : "";
 
   let dpsColor = dpsDiff > 0 ? "#28a745" : (dpsDiff < 0 ? "#dc3545" : "#bdc3c7");
