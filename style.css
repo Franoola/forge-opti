@@ -317,6 +317,30 @@ main.main-container {
   box-shadow: 0 0 14px rgba(155, 89, 182, 0.5);
 }
 
+.btn-advisor {
+  background: linear-gradient(135deg, #16a085, #1abc9c);
+  color: #ffffff;
+  border: none;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 0 10px rgba(26, 188, 156, 0.3);
+}
+
+.btn-advisor:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1abc9c, #2ecc71);
+  box-shadow: 0 0 14px rgba(26, 188, 156, 0.55);
+  transform: translateY(-1px);
+}
+
+.btn-advisor:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Grid for Items (Slots 1-8) */
 .slots-grid {
   display: grid;
@@ -961,4 +985,249 @@ select:focus, input:focus, textarea:focus {
   .swap-arrow {
     text-align: center;
   }
+}
+
+/* Build Advisor Modal & Cards */
+.advisor-pool-banner {
+  background: rgba(26, 188, 156, 0.1);
+  border: 1px solid rgba(26, 188, 156, 0.35);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: #d1f2eb;
+  line-height: 1.45;
+}
+
+.advisor-winner-card {
+  background: linear-gradient(145deg, #132220, #141720);
+  border: 1.5px solid #1abc9c;
+  box-shadow: 0 0 20px rgba(26, 188, 156, 0.25);
+  border-radius: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.advisor-winner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 8px;
+}
+
+.advisor-winner-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1abc9c;
+}
+
+.advisor-meta-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.advisor-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.advisor-pill.fairy {
+  background: rgba(155, 89, 182, 0.25);
+  border: 1px solid #9b59b6;
+  color: #e8daef;
+}
+
+.advisor-pill.weapon-m {
+  background: rgba(231, 76, 60, 0.25);
+  border: 1px solid #e74c3c;
+  color: #fadbd8;
+}
+
+.advisor-pill.weapon-r {
+  background: rgba(52, 152, 219, 0.25);
+  border: 1px solid #3498db;
+  color: #d6eaf8;
+}
+
+.advisor-score-badge {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #2ecc71;
+  background: rgba(46, 204, 113, 0.14);
+  border: 1px solid rgba(46, 204, 113, 0.4);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.advisor-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+}
+
+.advisor-metric-box {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+
+.advisor-metric-lbl {
+  font-size: 0.68rem;
+  color: #95a5a6;
+  text-transform: uppercase;
+  display: block;
+}
+
+.advisor-metric-val {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ecf0f1;
+}
+
+.advisor-subbox {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.advisor-subbox-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #1abc9c;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.advisor-pet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.advisor-pet-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #ecf0f1;
+  flex-wrap: wrap;
+}
+
+.advisor-slot-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #2c3e50;
+  color: #ecf0f1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  min-width: 54px;
+  text-align: center;
+}
+
+.forge-todo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.forge-todo-chip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(52, 152, 219, 0.16);
+  border: 1px solid rgba(52, 152, 219, 0.4);
+  color: #ebf5fb;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+.advisor-wasted-note {
+  font-size: 0.76rem;
+  color: #f39c12;
+  margin-top: 4px;
+}
+
+.advisor-ranking-section {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.advisor-ranking-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #95a5a6;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 8px;
+}
+
+.advisor-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.advisor-rank-card {
+  background: #171822;
+  border: 1px solid #2c3e50;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.advisor-rank-card.is-winner {
+  border-color: rgba(26, 188, 156, 0.55);
+  background: #141e20;
+}
+
+.advisor-rank-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.advisor-rank-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ecf0f1;
+}
+
+.advisor-rank-bar-wrap {
+  width: 100%;
+  height: 6px;
+  background: #0d0e14;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.advisor-rank-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.advisor-rank-details {
+  font-size: 0.76rem;
+  color: #bdc3c7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }

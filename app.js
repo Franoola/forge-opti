@@ -48,68 +48,123 @@ const MAX_ROLLS = {
 };
 
 const BENCHMARKS = {
-  "Post-Quantum Ranged (Fairy)": 21.3,
+  "Lora Crit Nuke": 32.1,
+  "Ranged Flex (Mira/Lora)": 21.3,
+  "Melee Flex Hybryda (Max DPS)": 58.8,
+  "Melee Anti-Mira (Full MD)": 29.2,
+  "Melee Anti-Mira (MD + DC)": 32.0,
+  "Melee Tira Bruiser (MD + HP + DC)": 53.0,
   "Post-Quantum Ranged (No Fairy)": 22.3,
-  "Post-Quantum Melee (Fairy)": 21.3,
   "Post-Quantum Melee (No Fairy)": 52.0,
   "Pre-Quantum Melee": 9.0
 };
 
 const TARGET_BUILD_SPECS = {
-  "Post-Quantum Ranged (Fairy)": {
-    name: "Post-Quantum Ranged (Fairy)",
+  "Lora Crit Nuke": {
+    name: "Lora Crit Nuke",
     weapon: "R",
+    fairy: "Lora",
+    altFairies: [],
+    isAdvisorBuild: true,
     totalSlots: 24,
-    slots: { cc: 6, as: 6, scd: 3, ls: 2, cd: 7 }
+    slots: { cc: 9, as: 6, ls: 2, cd: 7 },
+    variants: [
+      { cc: 9, as: 6, ls: 2, cd: 7 },
+      { cc: 9, as: 6, ls: 3, cd: 6 }
+    ],
+    coreTags: ["cc", "cd"],
+    summary: "9 CC, 6 AS, 2–3 LS, 6–7 CD"
   },
-  "Post-Quantum Melee (Fairy)": {
-    name: "Post-Quantum Melee (Fairy)",
-    weapon: "M",
+  "Ranged Flex (Mira/Lora)": {
+    name: "Ranged Flex (Mira/Lora)",
+    weapon: "R",
+    fairy: "Mira",
+    altFairies: ["Lora"],
+    isAdvisorBuild: true,
     totalSlots: 24,
-    slots: { cc: 6, as: 6, scd: 3, ls: 2, cd: 7 }
+    slots: { as: 6, cc: 6, scd: 3, ls: 2, cd: 7 },
+    coreTags: ["cc", "cd", "scd"],
+    summary: "6 AS, 6 CC, 3 SCD, 2 LS, 7 CD"
+  },
+  "Melee Flex Hybryda (Max DPS)": {
+    name: "Melee Flex Hybryda (Max DPS)",
+    weapon: "M",
+    fairy: "Mira",
+    altFairies: ["Lora"],
+    isAdvisorBuild: true,
+    totalSlots: 24,
+    slots: { as: 6, scd: 3, ls: 2, md: 5, cc: 4, cd: 4 },
+    coreTags: ["md", "cc", "cd", "scd"],
+    summary: "6 AS, 3 SCD, 2 LS, 5 MD, 4 CC, 4 CD"
+  },
+  "Melee Anti-Mira (Full MD)": {
+    name: "Melee Anti-Mira (Full MD)",
+    weapon: "M",
+    fairy: "Mira",
+    altFairies: [],
+    isAdvisorBuild: true,
+    totalSlots: 24,
+    slots: { as: 6, scd: 3, ls: 2, md: 13 },
+    variants: [
+      { as: 6, scd: 3, ls: 2, md: 13 },
+      { as: 6, scd: 3, ls: 3, md: 12 }
+    ],
+    coreTags: ["md", "scd"],
+    summary: "6 AS, 3 SCD, 2–3 LS, 12–13 MD"
+  },
+  "Melee Anti-Mira (MD + DC)": {
+    name: "Melee Anti-Mira (MD + DC)",
+    weapon: "M",
+    fairy: "Mira",
+    altFairies: [],
+    isAdvisorBuild: true,
+    totalSlots: 24,
+    slots: { as: 6, scd: 3, ls: 2, md: 10, dc: 3 },
+    coreTags: ["md", "scd", "dc"],
+    summary: "6 AS, 3 SCD, 2 LS, 10 MD, 3 DC"
+  },
+  "Melee Tira Bruiser (MD + HP + DC)": {
+    name: "Melee Tira Bruiser (MD + HP + DC)",
+    weapon: "M",
+    fairy: "Tira",
+    altFairies: [],
+    isAdvisorBuild: true,
+    totalSlots: 24,
+    slots: { as: 6, ls: 2, md: 8, hp: 6, dc: 2 },
+    variants: [
+      { as: 6, ls: 2, md: 8, hp: 6, dc: 2 },
+      { as: 6, ls: 2, md: 7, hp: 6, dc: 3 }
+    ],
+    coreTags: ["md", "hp", "dc"],
+    summary: "6 AS, 2 LS, 7–8 MD, 6 HP, 2–3 DC"
   },
   "Post-Quantum Ranged (No Fairy)": {
     name: "Post-Quantum Ranged (No Fairy)",
     weapon: "R",
+    fairy: "None",
+    isAdvisorBuild: false,
     totalSlots: 24,
     slots: { cc: 8, as: 6, ls: 2, cd: 8 }
   },
   "Post-Quantum Melee (No Fairy)": {
     name: "Post-Quantum Melee (No Fairy)",
     weapon: "M",
+    fairy: "None",
+    isAdvisorBuild: false,
     totalSlots: 24,
     slots: { md: 5, as: 6, cc: 5, ls: 2, cd: 6 }
   },
   "Pre-Quantum Melee": {
     name: "Pre-Quantum Melee",
     weapon: "M",
+    fairy: "None",
+    isAdvisorBuild: false,
     totalSlots: 24,
     slots: { md: 6, as: 6, ls: 3, dc: 5, cd: 4 }
   }
 };
 
-function calculateSlotSaturationMatch(itemsArr, targetBuildName) {
-  const spec = TARGET_BUILD_SPECS[targetBuildName] || TARGET_BUILD_SPECS["Post-Quantum Ranged (Fairy)"];
-  const targetSlots = spec.slots;
-
-  // Extract all substat rolls from items (ignoring base health/damage)
-  const rollsByTag = {};
-  for (let i = 0; i < 12; i++) {
-    const raw = itemsArr[i];
-    if (!raw) continue;
-    const parts = raw.split(",").map(p => p.trim());
-    for (const p of parts) {
-      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
-      if (m) {
-        const val = parseFloat(m[1]);
-        const tag = m[2];
-        if (['h', 'kh', 'mh', 'd', 'kd'].includes(tag)) continue;
-        if (!rollsByTag[tag]) rollsByTag[tag] = [];
-        rollsByTag[tag].push(val);
-      }
-    }
-  }
-
+function evaluateSlotSaturationForMap(rollsByTag, targetSlots) {
   let totalSaturated = 0.0;
   let totalTargetSlots = 0;
   const breakdown = {};
@@ -140,11 +195,44 @@ function calculateSlotSaturationMatch(itemsArr, targetBuildName) {
   }
 
   const matchPct = totalTargetSlots > 0 ? (totalSaturated / totalTargetSlots) * 100.0 : 0.0;
-  return { matchPct, totalSaturated, totalTargetSlots, breakdown };
+  return { matchPct, totalSaturated, totalTargetSlots, breakdown, slots: targetSlots };
 }
 
-function getTargetBenchmark(targetBuild = (appState ? appState.target_build : "Post-Quantum Ranged (Fairy)"), fairyType = (appState ? appState.fairy_type : "Lora"), fairyLvl = (appState ? appState.fairy_lvl : 20)) {
-  if (targetBuild && targetBuild.includes("(Fairy)")) {
+function calculateSlotSaturationMatch(itemsArr, targetBuildName) {
+  const spec = TARGET_BUILD_SPECS[targetBuildName] || TARGET_BUILD_SPECS["Ranged Flex (Mira/Lora)"];
+
+  // Extract all substat rolls from items (ignoring base health/damage)
+  const rollsByTag = {};
+  for (let i = 0; i < 12; i++) {
+    const raw = itemsArr[i];
+    if (!raw) continue;
+    const parts = raw.split(",").map(p => p.trim());
+    for (const p of parts) {
+      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+      if (m) {
+        const val = parseFloat(m[1]);
+        const tag = m[2];
+        if (['h', 'kh', 'mh', 'd', 'kd'].includes(tag)) continue;
+        if (!rollsByTag[tag]) rollsByTag[tag] = [];
+        rollsByTag[tag].push(val);
+      }
+    }
+  }
+
+  const variants = spec.variants && spec.variants.length > 0 ? spec.variants : [spec.slots];
+  let bestRes = null;
+  for (const vSlots of variants) {
+    const res = evaluateSlotSaturationForMap(rollsByTag, vSlots);
+    if (!bestRes || res.matchPct > bestRes.matchPct) {
+      bestRes = res;
+    }
+  }
+
+  return bestRes;
+}
+
+function getTargetBenchmark(targetBuild = (appState ? appState.target_build : "Ranged Flex (Mira/Lora)"), fairyType = (appState ? appState.fairy_type : "Lora"), fairyLvl = (appState ? appState.fairy_lvl : 20)) {
+  if (targetBuild === "Ranged Flex (Mira/Lora)" || targetBuild === "Post-Quantum Ranged (Fairy)") {
     const baseMult = 14.78857;
     if (fairyType === 'Lora') {
       const effLvl = fairyLvl > 0 ? Math.min(Math.max(fairyLvl, 1), 20) : 20;
@@ -175,7 +263,7 @@ const DEFAULT_STATE = {
   format_version: 3,
   fairy_type: "Lora",
   fairy_lvl: 20.0,
-  target_build: "Post-Quantum Ranged (Fairy)",
+  target_build: "Ranged Flex (Mira/Lora)",
   items: [
     "", "", "", "", "", "",
     "", "", "", "", "", ""
@@ -383,7 +471,18 @@ function computeMultipliers(stats, weaponType, fairyLvl, fairyType = (appState ?
     realRd = 0.0;
   }
 
-  const realDmg = stats.dmg / 100.0;
+  // Tira: Gain +5.5% (+0.5% per level, up to +15.0% at lvl 20) Damage for every 10% Health equipped.
+  let tiraPerBlock = 0.0;
+  let hpBlocks = 0;
+  let tiraDmgBoost = 0.0;
+  if (fairyType === 'Tira' && fairyLvl > 0) {
+    const effLvl = Math.min(Math.max(fairyLvl, 1), 20);
+    tiraPerBlock = 5.5 + (effLvl - 1) * 0.5;
+    hpBlocks = Math.floor(stats.hp / 10.0);
+    tiraDmgBoost = hpBlocks * tiraPerBlock;
+  }
+
+  const realDmg = (stats.dmg + tiraDmgBoost) / 100.0;
   const realDc = Math.min(stats.dc / 100.0, 1.00);
 
   // Crit calculations: Crit Chance is rolled directly on gear up to 100%
@@ -435,7 +534,10 @@ function computeMultipliers(stats, weaponType, fairyLvl, fairyType = (appState ?
     loraMult,
     miraReductionPerBlock,
     scdBlocks,
-    critReduction
+    critReduction,
+    tiraPerBlock,
+    hpBlocks,
+    tiraDmgBoost
   };
 }
 
@@ -629,14 +731,15 @@ function loadState() {
         const version = data.format_version || 1;
         appState.fairy_type = data.fairy_type || "Lora";
         appState.fairy_lvl = data.fairy_lvl !== undefined ? Math.min(parseFloat(data.fairy_lvl) || 0, 20.0) : 20.0;
-        let loadedTarget = data.target_build || "Post-Quantum Ranged (Fairy)";
-        if (loadedTarget === "Post-Quantum Ranged") loadedTarget = "Post-Quantum Ranged (Fairy)";
-        if (loadedTarget === "Post-Quantum Melee") loadedTarget = "Post-Quantum Melee (Fairy)";
-        if (!BENCHMARKS[loadedTarget]) loadedTarget = "Post-Quantum Ranged (Fairy)";
+        let loadedTarget = data.target_build || "Ranged Flex (Mira/Lora)";
+        if (loadedTarget === "Post-Quantum Ranged" || loadedTarget === "Post-Quantum Ranged (Fairy)") loadedTarget = "Ranged Flex (Mira/Lora)";
+        if (loadedTarget === "Post-Quantum Melee" || loadedTarget === "Post-Quantum Melee (Fairy)") loadedTarget = "Melee Flex Hybryda (Max DPS)";
+        if (!BENCHMARKS[loadedTarget]) loadedTarget = "Ranged Flex (Mira/Lora)";
         appState.target_build = loadedTarget;
-        appState.items = Array.isArray(data.items) ? data.items : DEFAULT_STATE.items;
-        appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : DEFAULT_STATE.mount_storage;
-        appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : DEFAULT_STATE.pet_storage;
+        appState.items = Array.isArray(data.items) ? data.items : [...DEFAULT_STATE.items];
+        while (appState.items.length < 12) appState.items.push("");
+        appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : [];
+        appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
 
         if (version < 2) {
           appState.items = appState.items.map(migrateLegacyItemString);
@@ -701,6 +804,8 @@ function updateUI() {
       fairyEffectLbl.textContent = `✨ LORA (Lvl ${appState.fairy_lvl}): +${multObj.loraBoost.toFixed(0)}% on 5th hit (${multObj.loraMult.toFixed(2)}x DPS)`;
     } else if (appState.fairy_type === 'Mira' && appState.fairy_lvl > 0) {
       fairyEffectLbl.textContent = `🛡️ MIRA (Lvl ${appState.fairy_lvl}): -${multObj.critReduction.toFixed(1)}% Crit Dmg Taken (${multObj.scdBlocks} blk / max 70%)`;
+    } else if (appState.fairy_type === 'Tira' && appState.fairy_lvl > 0) {
+      fairyEffectLbl.textContent = `🌿 TIRA (Lvl ${appState.fairy_lvl}): +${multObj.tiraDmgBoost.toFixed(1)}% DMG (${multObj.hpBlocks}x ${multObj.tiraPerBlock.toFixed(1)}% from HP)`;
     } else {
       fairyEffectLbl.textContent = `FAIRY: None (Inactive)`;
     }
@@ -712,13 +817,16 @@ function updateUI() {
       fairyLabel.textContent = `Lora Lvl (10%/lvl, Max 20)`;
     } else if (appState.fairy_type === 'Mira') {
       fairyLabel.textContent = `Mira Lvl (0.5%/lvl, Max 20)`;
+    } else if (appState.fairy_type === 'Tira') {
+      fairyLabel.textContent = `Tira Lvl (5.5% + 0.5%/lvl, Max 20)`;
     } else {
       fairyLabel.textContent = `Fairy Lvl (Disabled)`;
     }
   }
 
   // Saturation Monitor Progress Bars
-  updateProgressBar('md', core.stats.md, 350.0, core.weaponType === 'R');
+  const mdCap = (matchObj.slots && matchObj.slots.md) ? matchObj.slots.md * 70.0 : 350.0;
+  updateProgressBar('md', core.stats.md, mdCap, core.weaponType === 'R');
   updateProgressBar('rd', core.stats.rd, 100.0, core.weaponType === 'M');
 
   const asVal = core.stats.as;
@@ -731,11 +839,17 @@ function updateUI() {
   updateProgressBar('ls', core.stats.ls, 100.0, false, lsText);
   updateProgressBar('sd', core.stats.sd, 100.0, false, `${core.stats.sd.toFixed(1)}%`);
 
+  const hpTargetCap = (matchObj.slots && matchObj.slots.hp) ? matchObj.slots.hp * 15.0 : 90.0;
+  const hpText = (appState.fairy_type === 'Tira' && appState.fairy_lvl > 0)
+    ? `${core.stats.hp.toFixed(1)}% (+${multObj.tiraDmgBoost.toFixed(1)}% Tira DMG)`
+    : `${core.stats.hp.toFixed(1)}% / ${hpTargetCap.toFixed(0)}%`;
+  updateProgressBar('hp', core.stats.hp, hpTargetCap, false, hpText);
+
   const scdVal = core.stats.scd;
   let scdText = `${scdVal.toFixed(1)}% / 20.0%`;
   if (appState.fairy_type === 'Mira' && appState.fairy_lvl > 0) {
     scdText = `${scdVal.toFixed(1)}% (${multObj.critReduction.toFixed(1)}% / 70% Anti-Crit)`;
-  } else if (appState.fairy_type === 'Lora') {
+  } else if (appState.fairy_type === 'Lora' || appState.fairy_type === 'Tira') {
     scdText = `${scdVal.toFixed(1)}% (20% Mira Cap)`;
   }
   updateProgressBar('scd', scdVal, 20.0, false, scdText);
@@ -1792,6 +1906,508 @@ function applyRiskCombo() {
   }
 }
 
+// --- Build Advisor Engine (Storage Mount & Pets Synergy Analysis) ---
+
+let lastAdvisorResults = [];
+
+/**
+ * Parses a single Mount or Pet item string into its rarity, base HP/DMG, and substat rolls.
+ */
+function parseHybridItemDetails(rawStr) {
+  const { rarity, cleanStr } = parseItemRarity(rawStr || "", false);
+  let baseHp = 0.0;
+  let baseDmg = 0.0;
+  const substats = [];
+
+  if (cleanStr) {
+    const parts = cleanStr.split(",").map(p => p.trim());
+    for (let p of parts) {
+      p = p.toLowerCase();
+      if (!p || p === "0") continue;
+      const m = p.match(/^([0-9.]+)([a-z]+)$/);
+      if (!m) continue;
+      let val = parseFloat(m[1]);
+      const tag = m[2];
+      if (tag === "h") baseHp += val;
+      else if (tag === "kh") baseHp += val * 1000.0;
+      else if (tag === "mh") baseHp += val * 1000000.0;
+      else if (tag === "d") baseDmg += val;
+      else if (tag === "kd") baseDmg += val * 1000.0;
+      else if (STAT_NAMES[tag] !== undefined) {
+        if (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) val = ITEM_CAPS[tag];
+        substats.push({ tag, val });
+      }
+    }
+  }
+  return { raw: rawStr, rarity: rarity || "Common", baseHp, baseDmg, substats };
+}
+
+/**
+ * Reduces large storage pools to top archetype candidates so combinations stay fast (<20ms).
+ */
+function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, topLimit, perTagLimit) {
+  if (parsedList.length <= exactLimit) return parsedList;
+
+  const scored = parsedList.map(item => {
+    let score = (item.baseHp / 5000000.0) * 0.05 + (item.baseDmg / 1000000.0) * 0.05;
+    for (const r of item.substats) {
+      if (allowedTagsSet.has(r.tag)) {
+        score += Math.min(r.val / (MAX_ROLLS[r.tag] || 1.0), 1.0);
+      }
+    }
+    return { item, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const selected = [];
+  const used = new Set();
+  for (let i = 0; i < Math.min(topLimit, scored.length); i++) {
+    selected.push(scored[i].item);
+    used.add(scored[i].item);
+  }
+
+  for (const tag of allowedTagsSet) {
+    const byTag = parsedList
+      .filter(it => it.substats.some(s => s.tag === tag))
+      .sort((a, b) => {
+        const aMax = Math.max(...a.substats.filter(s => s.tag === tag).map(s => s.val));
+        const bMax = Math.max(...b.substats.filter(s => s.tag === tag).map(s => s.val));
+        return bMax - aMax;
+      });
+    let added = 0;
+    for (const cand of byTag) {
+      if (added >= perTagLimit) break;
+      if (!used.has(cand)) {
+        selected.push(cand);
+        used.add(cand);
+      }
+      added++;
+    }
+  }
+  return selected;
+}
+
+/**
+ * Evaluates a (Mount + 3 Pets) combo against a single 24-slot target variant and simulates 16 Forge slots.
+ */
+function evaluateComboAgainstVariant(comboItems, variantSlots, archSpec, evalFairyLvl) {
+  let baseHp = 0.0;
+  let baseDmg = 0.0;
+  const rawRolls = [];
+  const rawByTag = {};
+
+  for (const item of comboItems) {
+    baseHp += item.baseHp;
+    baseDmg += item.baseDmg;
+    for (const r of item.substats) {
+      rawRolls.push(r);
+      if (!rawByTag[r.tag]) rawByTag[r.tag] = [];
+      rawByTag[r.tag].push(r.val);
+    }
+  }
+
+  let usableSat = 0.0;
+  let usableCount = 0;
+  let totalRawSat = 0.0;
+  const wastedRolls = [];
+
+  for (const tag in rawByTag) {
+    const maxAllowed = variantSlots[tag] || 0;
+    const maxRoll = MAX_ROLLS[tag] || 1.0;
+    const sorted = rawByTag[tag].slice().sort((a, b) => b - a);
+    for (let i = 0; i < sorted.length; i++) {
+      const sat = Math.min(sorted[i] / maxRoll, 1.0);
+      totalRawSat += sat;
+      if (i < maxAllowed) {
+        usableSat += sat;
+        usableCount++;
+      } else {
+        wastedRolls.push({ tag, val: sorted[i] });
+      }
+    }
+  }
+
+  const missingByTag = {};
+  let missingTotal = 0;
+  for (const tag in variantSlots) {
+    const req = variantSlots[tag];
+    const have = Math.min((rawByTag[tag] || []).length, req);
+    const miss = req - have;
+    if (miss > 0) {
+      missingByTag[tag] = miss;
+      missingTotal += miss;
+    }
+  }
+
+  const coreTags = archSpec.coreTags || [];
+  let coreSatSum = 0.0;
+  for (const cTag of coreTags) {
+    const reqCore = Math.min(variantSlots[cTag] || 0, 2);
+    if (reqCore > 0) {
+      const rolls = (rawByTag[cTag] || []).slice().sort((a, b) => b - a);
+      const maxRoll = MAX_ROLLS[cTag] || 1.0;
+      let tagSat = 0.0;
+      for (let i = 0; i < Math.min(rolls.length, reqCore); i++) {
+        tagSat += Math.min(rolls[i] / maxRoll, 1.0);
+      }
+      coreSatSum += Math.min(tagSat / reqCore, 1.0);
+    }
+  }
+
+  const slotBasis = Math.max(rawRolls.length, 7);
+  const synergyPct = (usableSat / slotBasis) * 100.0;
+  const purityPct = totalRawSat > 0 ? (usableSat / totalRawSat) * 100.0 : 0.0;
+  const coreCoveragePct = coreTags.length > 0 ? (coreSatSum / coreTags.length) * 100.0 : 100.0;
+  const filledByForge = Math.min(16, missingTotal);
+  const forgeShortfall = Math.max(0, missingTotal - 16);
+  const maxCeilingPct = ((usableSat + filledByForge) / 24.0) * 100.0;
+
+  // Virtual Forge completion: prioritize essential sustain/fairy/speed stats up to 16 slots
+  const priorityOrder = ["ls", "scd", "as", "hp", "md", "dc", "cc", "cd"];
+  const virtualForgeRolls = [];
+  for (const tag of priorityOrder) {
+    const count = missingByTag[tag] || 0;
+    for (let i = 0; i < count && virtualForgeRolls.length < 16; i++) {
+      virtualForgeRolls.push(`${MAX_ROLLS[tag]}${tag}`);
+    }
+  }
+  for (const tag in missingByTag) {
+    if (!priorityOrder.includes(tag)) {
+      for (let i = 0; i < missingByTag[tag] && virtualForgeRolls.length < 16; i++) {
+        virtualForgeRolls.push(`${MAX_ROLLS[tag]}${tag}`);
+      }
+    }
+  }
+
+  const virtualItems = new Array(12).fill("");
+  for (let s = 0; s < 8; s++) {
+    const rA = virtualForgeRolls[s * 2] || "";
+    const rB = virtualForgeRolls[s * 2 + 1] || "";
+    const baseTag = (s === 0 || s === 1 || s === 6 || s === 7) ? "2000000h" : "250000d";
+    const parts = [];
+    if (s === 5) parts.push(archSpec.weapon || "R");
+    parts.push("Quantum");
+    parts.push(baseTag);
+    if (rA) parts.push(rA);
+    if (rB) parts.push(rB);
+    virtualItems[s] = parts.join(", ");
+  }
+  for (let k = 0; k < 4; k++) {
+    virtualItems[8 + k] = comboItems[k].raw;
+  }
+
+  const vCore = computeCoreStats(virtualItems);
+  const vMult = computeMultipliers(vCore.stats, vCore.weaponType, evalFairyLvl, archSpec.fairy);
+  const simDps = vCore.totalDmg * vMult.dpsMult;
+  const simHp = vCore.totalHp * (1.0 + (vCore.stats.hp / 100.0));
+  const simHps = (simDps * (vCore.stats.ls / 100.0)) + (simHp * (vCore.stats.hr / 100.0));
+
+  let altMult = null;
+  if (archSpec.altFairies && archSpec.altFairies.includes("Lora")) {
+    altMult = computeMultipliers(vCore.stats, vCore.weaponType, evalFairyLvl, "Lora");
+  }
+
+  // Subtle base-stat role tie-breaker (Tank Base HP for Bruiser/Anti-Mira, Base DMG for Crit/Flex)
+  let baseBonus = 0.0;
+  if (archSpec.fairy === "Tira" || archSpec.name.includes("Anti-Mira")) {
+    baseBonus = Math.min(baseHp / 15000000.0, 1.0) * 1.5;
+  } else {
+    baseBonus = Math.min(baseDmg / 3000000.0, 1.0) * 1.2;
+  }
+
+  const comboPickScore = (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedRolls.length * 4.0) + (simDps / 1e8) + (baseHp / 1e8);
+  const advisorScore = (synergyPct * 0.86) + (purityPct * 0.08) + (coreCoveragePct * 0.06) + baseBonus;
+
+  return {
+    archSpec,
+    variantSlots,
+    combo: comboItems.map(c => c.raw),
+    rawRollsCount: rawRolls.length,
+    usableCount,
+    usableSat,
+    wastedRolls,
+    missingByTag,
+    missingTotal,
+    forgeShortfall,
+    synergyPct,
+    purityPct,
+    coreCoveragePct,
+    maxCeilingPct,
+    advisorScore,
+    comboPickScore,
+    baseHp,
+    baseDmg,
+    vStats: vCore.stats,
+    vMult,
+    altMult,
+    simDps,
+    simHp,
+    simHps
+  };
+}
+
+/**
+ * Finds the best (1 Mount + 3 Pets) combination from storage for a single Target Build archetype.
+ */
+function evaluateArchetypeBestCombo(archSpec, parsedMounts, parsedPets, evalFairyLvl) {
+  const variants = archSpec.variants && archSpec.variants.length > 0 ? archSpec.variants : [archSpec.slots];
+  const allowedTags = new Set();
+  for (const v of variants) {
+    for (const t in v) allowedTags.add(t);
+  }
+
+  const candMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 8, 2);
+  const candPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 12, 2);
+  const petTriplets = combinations(candPets, 3);
+
+  let bestEval = null;
+  for (const m of candMounts) {
+    for (const [p0, p1, p2] of petTriplets) {
+      const combo = [m, p0, p1, p2];
+      for (const vSlots of variants) {
+        const res = evaluateComboAgainstVariant(combo, vSlots, archSpec, evalFairyLvl);
+        if (!bestEval || res.comboPickScore > bestEval.comboPickScore) {
+          bestEval = res;
+        }
+      }
+    }
+  }
+  return bestEval;
+}
+
+function openBuildAdvisorModal() {
+  const mounts = appState.mount_storage.filter(Boolean);
+  const pets = appState.pet_storage.filter(Boolean);
+  const evalLvl = appState.fairy_lvl > 0 ? appState.fairy_lvl : 20;
+
+  const summaryEl = document.getElementById('advisor-pool-summary');
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      Evaluates <b>ONLY</b> Mounts &amp; Pets saved in <b>Storage</b> (ignores your 8 Forge items) across the 6 Target Builds.<br>
+      <span style="color:#1abc9c; font-weight:700;">📦 Storage Pool: ${mounts.length} Mount(s) | ${pets.length} Pet(s) | Eval Fairy Lvl: ${evalLvl}</span>
+    `;
+  }
+
+  document.getElementById('advisor-modal').classList.remove('hidden');
+}
+
+function applyAdvisorRecommendation(rankIdx, shouldEquipPets) {
+  const rec = lastAdvisorResults[rankIdx];
+  if (!rec) return;
+
+  appState.target_build = rec.archSpec.name;
+  appState.fairy_type = rec.archSpec.fairy;
+  if (appState.fairy_type !== "None" && appState.fairy_lvl === 0) {
+    appState.fairy_lvl = 20.0;
+  }
+
+  if (shouldEquipPets && rec.combo && rec.combo.length === 4) {
+    appState.items[8] = rec.combo[0];
+    appState.items[9] = rec.combo[1];
+    appState.items[10] = rec.combo[2];
+    appState.items[11] = rec.combo[3];
+  }
+
+  syncConfigControlsFromState();
+  saveState();
+  updateUI();
+  closeModals();
+}
+
+function renderAdvisorResults(results, evalLvl) {
+  const resLbl = document.getElementById('advisor-result-lbl');
+  if (!results || results.length === 0) {
+    resLbl.innerHTML = `<span style="color:#dc3545;">No build archetypes could be evaluated.</span>`;
+    return;
+  }
+
+  const winner = results[0];
+  const weaponLabel = winner.archSpec.weapon === "M" ? "⚔️ MELEE" : "🏹 RANGED";
+  const weaponClass = winner.archSpec.weapon === "M" ? "weapon-m" : "weapon-r";
+  const fairyLabel = winner.archSpec.altFairies && winner.archSpec.altFairies.length > 0
+    ? `${winner.archSpec.fairy} / ${winner.archSpec.altFairies.join("/")}`
+    : winner.archSpec.fairy;
+
+  let specialMetricLbl = "Projected DPS Mult";
+  let specialMetricVal = `${winner.vMult.dpsMult.toFixed(1)}x`;
+  if (winner.archSpec.fairy === "Mira") {
+    specialMetricLbl = "Anti-Crit (Mira)";
+    specialMetricVal = `-${winner.vMult.critReduction.toFixed(0)}% Crit DMG`;
+  } else if (winner.archSpec.fairy === "Tira") {
+    specialMetricLbl = "Tira Bonus DMG";
+    specialMetricVal = `+${winner.vMult.tiraDmgBoost.toFixed(0)}% (+${winner.vStats.hp.toFixed(0)}% HP)`;
+  } else if (winner.archSpec.fairy === "Lora") {
+    specialMetricLbl = "Lora 5th Hit";
+    specialMetricVal = `+${winner.vMult.loraBoost.toFixed(0)}% DMG`;
+  }
+
+  const flexNote = winner.altMult
+    ? ` <span style="color:#95a5a6; font-size:0.75rem;">(or ${winner.altMult.dpsMult.toFixed(1)}x w/ Lora)</span>`
+    : "";
+
+  const petSlotsHtml = [
+    { lbl: "MOUNT", raw: winner.combo[0] },
+    { lbl: "PET 1", raw: winner.combo[1] },
+    { lbl: "PET 2", raw: winner.combo[2] },
+    { lbl: "PET 3", raw: winner.combo[3] }
+  ].map(entry => {
+    const { rarity } = parseItemRarity(entry.raw, false);
+    const rCfg = rarity && PET_RARITIES[rarity] ? PET_RARITIES[rarity] : { color: "#bdc3c7", name: rarity || "Common" };
+    return `
+      <div class="advisor-pet-item">
+        <span class="advisor-slot-tag">${entry.lbl}</span>
+        <span class="rarity-badge" style="background:${rCfg.color}; color:#121217;">${rCfg.name.toUpperCase()}</span>
+        <span>${formatItemSummary(entry.raw).replace(/^\[[^\]]+\]\s*/, "")}</span>
+      </div>
+    `;
+  }).join("");
+
+  const missingChips = Object.keys(winner.missingByTag).map(tag => {
+    const name = STAT_NAMES[tag] || tag.toUpperCase();
+    return `<span class="forge-todo-chip">${winner.missingByTag[tag]}x ${name}</span>`;
+  }).join("");
+
+  const wastedHtml = winner.wastedRolls.length > 0
+    ? `<div class="advisor-wasted-note">⚠️ Wasted rolls on these pets for this build: ${winner.wastedRolls.map(w => `${w.val}${(STAT_NAMES[w.tag] || w.tag).toUpperCase()}`).join(", ")}</div>`
+    : `<div style="font-size:0.76rem; color:#2ecc71; margin-top:4px;">✨ 0 wasted pet/mount substat rolls — 100% clean synergy!</div>`;
+
+  const shortfallHtml = winner.forgeShortfall > 0
+    ? `<div class="advisor-wasted-note">ℹ️ Note: Pets + Mount provide ${winner.usableCount} matching slots + 16 Forge slots = ${(winner.usableCount + 16)}/24 total (${winner.maxCeilingPct.toFixed(1)}% max ceiling).</div>`
+    : "";
+
+  const rankingHtml = results.map((r, idx) => {
+    const isWin = idx === 0;
+    const wTag = r.archSpec.weapon === "M" ? "MELEE" : "RANGED";
+    const fTag = r.archSpec.altFairies && r.archSpec.altFairies.length > 0
+      ? `${r.archSpec.fairy}/${r.archSpec.altFairies.join("/")}`
+      : r.archSpec.fairy;
+    const barColor = r.synergyPct >= 75 ? "#1abc9c" : (r.synergyPct >= 45 ? "#f39c12" : "#e74c3c");
+    const wasteSummary = r.wastedRolls.length === 0
+      ? "0 wasted rolls"
+      : `${r.wastedRolls.length} wasted (${r.wastedRolls.map(w => w.tag.toUpperCase()).join(", ")})`;
+
+    return `
+      <div class="advisor-rank-card ${isWin ? "is-winner" : ""}">
+        <div class="advisor-rank-top">
+          <div class="advisor-rank-name">#${idx + 1} ${r.archSpec.name} <span style="font-size:0.72rem; color:#95a5a6; font-weight:600;">[${wTag} • ${fTag}]</span></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-weight:800; font-size:0.84rem; color:${barColor};">${r.synergyPct.toFixed(1)}% Pet Fit</span>
+            <button class="btn-sm btn-edit" onclick="applyAdvisorRecommendation(${idx}, false)">Set Target</button>
+          </div>
+        </div>
+        <div class="advisor-rank-bar-wrap">
+          <div class="advisor-rank-bar-fill" style="width:${Math.min(r.synergyPct, 100).toFixed(1)}%; background:${barColor};"></div>
+        </div>
+        <div class="advisor-rank-details">
+          <span>Target: ${r.archSpec.summary}</span>
+          <span>${r.usableCount}/${r.rawRollsCount} usable slots • ${wasteSummary} • Sim Mult: <b>${r.vMult.dpsMult.toFixed(1)}x</b></span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  resLbl.innerHTML = `
+    <div class="advisor-winner-card">
+      <div class="advisor-winner-header">
+        <div>
+          <div style="font-size:0.72rem; color:#95a5a6; font-weight:800; letter-spacing:0.6px; text-transform:uppercase;">🏆 RECOMMENDED DIRECTION</div>
+          <div class="advisor-winner-title">${winner.archSpec.name}</div>
+          <div class="advisor-meta-badges" style="margin-top:4px;">
+            <span class="advisor-pill ${weaponClass}">${weaponLabel}</span>
+            <span class="advisor-pill fairy">🧚 Fairy: ${fairyLabel} (Lvl ${evalLvl})</span>
+          </div>
+        </div>
+        <div class="advisor-score-badge">
+          Pet Fit: ${winner.synergyPct.toFixed(1)}%
+        </div>
+      </div>
+
+      <div class="advisor-metrics-row">
+        <div class="advisor-metric-box">
+          <span class="advisor-metric-lbl">Usable Pet Slots</span>
+          <span class="advisor-metric-val">${winner.usableCount} / ${winner.rawRollsCount} (${winner.usableSat.toFixed(1)} sat.)</span>
+        </div>
+        <div class="advisor-metric-box">
+          <span class="advisor-metric-lbl">Build Ceiling (w/ Forge)</span>
+          <span class="advisor-metric-val">${winner.maxCeilingPct.toFixed(1)}%</span>
+        </div>
+        <div class="advisor-metric-box">
+          <span class="advisor-metric-lbl">Proj. Combat Mult</span>
+          <span class="advisor-metric-val">${winner.vMult.dpsMult.toFixed(1)}x${flexNote}</span>
+        </div>
+        <div class="advisor-metric-box">
+          <span class="advisor-metric-lbl">${specialMetricLbl}</span>
+          <span class="advisor-metric-val">${specialMetricVal}</span>
+        </div>
+      </div>
+
+      <div class="advisor-subbox">
+        <div class="advisor-subbox-title">🐾 Best Storage Core (1 Mount + 3 Pets)</div>
+        <div class="advisor-pet-list">${petSlotsHtml}</div>
+        ${wastedHtml}
+      </div>
+
+      <div class="advisor-subbox">
+        <div class="advisor-subbox-title">🔨 What to Craft in Forge (Remaining ${Math.min(16, winner.missingTotal)} of ${winner.missingTotal} Needed Slots)</div>
+        <div class="forge-todo-grid">${missingChips || '<span style="color:#2ecc71; font-size:0.8rem;">All slots already covered!</span>'}</div>
+        ${shortfallHtml}
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+        <button id="btn-advisor-apply-target" class="btn-advisor" style="flex:1; padding:10px;">✅ Set as Target Build &amp; Fairy</button>
+        <button id="btn-advisor-apply-both" class="btn-primary" style="flex:1; padding:10px;">⚡ Set Target &amp; Equip Pets</button>
+      </div>
+    </div>
+
+    <div class="advisor-ranking-section">
+      <div class="advisor-ranking-title">📊 ALL 6 TARGET BUILDS COMPARISON (STORAGE ONLY)</div>
+      <div class="advisor-rank-list">${rankingHtml}</div>
+    </div>
+  `;
+
+  document.getElementById('btn-advisor-apply-target').addEventListener('click', () => applyAdvisorRecommendation(0, false));
+  document.getElementById('btn-advisor-apply-both').addEventListener('click', () => applyAdvisorRecommendation(0, true));
+}
+
+function runBuildAdvisor() {
+  const mountsRaw = appState.mount_storage.filter(Boolean);
+  const petsRaw = appState.pet_storage.filter(Boolean);
+  const resLbl = document.getElementById('advisor-result-lbl');
+
+  if (mountsRaw.length === 0 || petsRaw.length < 3) {
+    resLbl.innerHTML = `<span style="color:#dc3545; font-weight:700;">ERROR: You need at least 1 Mount and 3 Pets in Storage! (Evaluates Storage only to prevent duplicate counting.)</span>`;
+    return;
+  }
+
+  const evalFairyLvl = appState.fairy_lvl > 0 ? appState.fairy_lvl : 20.0;
+  const parsedMounts = mountsRaw.map(parseHybridItemDetails);
+  const parsedPets = petsRaw.map(parseHybridItemDetails);
+
+  const advisorSpecs = Object.values(TARGET_BUILD_SPECS).filter(s => s.isAdvisorBuild);
+  const results = [];
+
+  for (const spec of advisorSpecs) {
+    const evalRes = evaluateArchetypeBestCombo(spec, parsedMounts, parsedPets, evalFairyLvl);
+    if (evalRes) results.push(evalRes);
+  }
+
+  results.sort((a, b) => {
+    if (Math.abs(b.advisorScore - a.advisorScore) > 0.05) return b.advisorScore - a.advisorScore;
+    return b.synergyPct - a.synergyPct;
+  });
+
+  lastAdvisorResults = results;
+  renderAdvisorResults(results, evalFairyLvl);
+}
+
+function syncConfigControlsFromState() {
+  const targetSelect = document.getElementById('select-target-build');
+  const fairyTypeSelect = document.getElementById('select-fairy-type');
+  const fairyInp = document.getElementById('inp-fairy-lvl');
+  if (targetSelect) targetSelect.value = appState.target_build;
+  if (fairyTypeSelect) fairyTypeSelect.value = appState.fairy_type || "Lora";
+  if (fairyInp) fairyInp.value = appState.fairy_lvl;
+}
+
 function openImportExportModal() {
   document.getElementById('json-area').value = JSON.stringify(appState, null, 2);
   document.getElementById('import-export-modal').classList.remove('hidden');
@@ -1807,14 +2423,15 @@ function handleJsonImport() {
     const version = data.format_version || 1;
     appState.fairy_type = data.fairy_type || "Lora";
     appState.fairy_lvl = data.fairy_lvl !== undefined ? Math.min(parseFloat(data.fairy_lvl) || 0, 20.0) : 20.0;
-    let impTarget = data.target_build || "Post-Quantum Ranged (Fairy)";
-    if (impTarget === "Post-Quantum Ranged") impTarget = "Post-Quantum Ranged (Fairy)";
-    if (impTarget === "Post-Quantum Melee") impTarget = "Post-Quantum Melee (Fairy)";
-    if (!BENCHMARKS[impTarget]) impTarget = "Post-Quantum Ranged (Fairy)";
+    let impTarget = data.target_build || "Ranged Flex (Mira/Lora)";
+    if (impTarget === "Post-Quantum Ranged" || impTarget === "Post-Quantum Ranged (Fairy)") impTarget = "Ranged Flex (Mira/Lora)";
+    if (impTarget === "Post-Quantum Melee" || impTarget === "Post-Quantum Melee (Fairy)") impTarget = "Melee Flex Hybryda (Max DPS)";
+    if (!BENCHMARKS[impTarget]) impTarget = "Ranged Flex (Mira/Lora)";
     appState.target_build = impTarget;
-    appState.items = Array.isArray(data.items) ? data.items : DEFAULT_STATE.items;
-    appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : DEFAULT_STATE.mount_storage;
-    appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : DEFAULT_STATE.pet_storage;
+    appState.items = Array.isArray(data.items) ? data.items : [...DEFAULT_STATE.items];
+    while (appState.items.length < 12) appState.items.push("");
+    appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : [];
+    appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
 
     if (version < 2) {
       appState.items = appState.items.map(migrateLegacyItemString);
@@ -1822,6 +2439,7 @@ function handleJsonImport() {
       appState.pet_storage = appState.pet_storage.map(migrateLegacyItemString);
     }
 
+    syncConfigControlsFromState();
     saveState();
     closeModals();
     updateUI();
@@ -1865,51 +2483,50 @@ function closeModals() {
 window.addEventListener('DOMContentLoaded', () => {
   loadState();
 
-  // Target Build dropdown
+  // Target Build, Fairy Type & Level controls
   const targetSelect = document.getElementById('select-target-build');
+  const fairyTypeSelect = document.getElementById('select-fairy-type');
+  const fairyInp = document.getElementById('inp-fairy-lvl');
+
   targetSelect.innerHTML = Object.keys(BENCHMARKS).map(k => `<option value="${k}">${k}</option>`).join("");
-  targetSelect.value = appState.target_build;
+  syncConfigControlsFromState();
+
   targetSelect.addEventListener('change', (e) => {
     appState.target_build = e.target.value;
-    if (appState.target_build.includes("(No Fairy)")) {
-      appState.fairy_type = "None";
-      appState.fairy_lvl = 0.0;
-      if (fairyTypeSelect) fairyTypeSelect.value = "None";
-      fairyInp.value = 0;
-    } else if (appState.target_build.includes("(Fairy)")) {
-      if (appState.fairy_type === "None") {
-        appState.fairy_type = "Lora";
-        if (fairyTypeSelect) fairyTypeSelect.value = "Lora";
+    const spec = TARGET_BUILD_SPECS[appState.target_build];
+    if (spec) {
+      if (spec.fairy === "None") {
+        appState.fairy_type = "None";
+        appState.fairy_lvl = 0.0;
+      } else {
+        const allowedFairies = [spec.fairy, ...(spec.altFairies || [])];
+        if (!allowedFairies.includes(appState.fairy_type)) {
+          appState.fairy_type = spec.fairy;
+        }
+        if (appState.fairy_lvl === 0) {
+          appState.fairy_lvl = 20.0;
+        }
       }
-      if (appState.fairy_lvl === 0) {
-        appState.fairy_lvl = 20.0;
-        fairyInp.value = 20;
-      }
+      syncConfigControlsFromState();
     }
     saveState();
     updateUI();
   });
 
-  // Fairy Type select
-  const fairyTypeSelect = document.getElementById('select-fairy-type');
   if (fairyTypeSelect) {
-    fairyTypeSelect.value = appState.fairy_type || "Lora";
     fairyTypeSelect.addEventListener('change', (e) => {
       appState.fairy_type = e.target.value;
       if (appState.fairy_type === "None") {
         appState.fairy_lvl = 0.0;
-        fairyInp.value = 0;
+        if (fairyInp) fairyInp.value = 0;
       } else if (appState.fairy_lvl === 0) {
         appState.fairy_lvl = 20.0;
-        fairyInp.value = 20;
+        if (fairyInp) fairyInp.value = 20;
       }
       updateUI();
     });
   }
 
-  // Fairy Level input (Max 20)
-  const fairyInp = document.getElementById('inp-fairy-lvl');
-  fairyInp.value = appState.fairy_lvl;
   fairyInp.max = 20;
   fairyInp.addEventListener('input', (e) => {
     let v = parseFloat(e.target.value);
@@ -1929,7 +2546,12 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-sim-storage').addEventListener('click', runSimulationWithStorage);
   document.getElementById('btn-save-calib').addEventListener('click', saveCalibrationToBuild);
 
-  // Storage buttons
+  // Storage & Build Advisor buttons
+  const btnOpenAdvisor = document.getElementById('btn-open-advisor');
+  if (btnOpenAdvisor) btnOpenAdvisor.addEventListener('click', openBuildAdvisorModal);
+  const btnRunAdvisor = document.getElementById('btn-run-advisor');
+  if (btnRunAdvisor) btnRunAdvisor.addEventListener('click', runBuildAdvisor);
+
   document.getElementById('btn-open-storage').addEventListener('click', openStorageModal);
   document.getElementById('btn-add-mount').addEventListener('click', () => openStorageItemEdit(null, true));
   document.getElementById('btn-add-pet').addEventListener('click', () => openStorageItemEdit(null, false));
