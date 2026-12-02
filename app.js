@@ -246,17 +246,20 @@ function getTargetBenchmark(targetBuild = (appState ? appState.target_build : "R
 }
 
 const BPS = [
-  { req: 400.1, interval: 0.3, delay: 0.1 },
-  { req: 233.4, interval: 0.35, delay: 0.1 },
-  { req: 203.0, interval: 0.4, delay: 0.1 },
-  { req: 150.1, interval: 0.5, delay: 0.1 },
-  { req: 100.1, interval: 0.6, delay: 0.1 },
-  { req: 66.7, interval: 0.7, delay: 0.1 },
-  { req: 42.9, interval: 0.8, delay: 0.1 },
-  { req: 25.1, interval: 0.9, delay: 0.1 },
-  { req: 11.2, interval: 1.0, delay: 0.2 },
-  { req: 0.1, interval: 1.1, delay: 0.2 },
-  { req: 0.0, interval: 1.2, delay: 0.2 }
+  { req: 400.1, interval: 0.4, delay: 0.1 },
+  { req: 275.1, interval: 0.5, delay: 0.1 },
+  { req: 200.1, interval: 0.6, delay: 0.1 },
+  { req: 150.1, interval: 0.7, delay: 0.1 },
+  { req: 114.3, interval: 0.8, delay: 0.1 },
+  { req: 87.6, interval: 0.9, delay: 0.1 },
+  { req: 66.7, interval: 1.0, delay: 0.1 },
+  { req: 50.1, interval: 1.1, delay: 0.1 },
+  { req: 36.4, interval: 1.2, delay: 0.1 },
+  { req: 25.1, interval: 1.3, delay: 0.1 },
+  { req: 15.4, interval: 1.4, delay: 0.2 },
+  { req: 7.2, interval: 1.5, delay: 0.2 },
+  { req: 0.1, interval: 1.6, delay: 0.2 },
+  { req: 0.0, interval: 1.7, delay: 0.2 }
 ];
 
 const DEFAULT_STATE = {
@@ -396,7 +399,7 @@ function getAttackTiming(asPercent) {
       return { interval: BPS[i].interval, delay: BPS[i].delay, nextBp };
     }
   }
-  return { interval: 1.2, delay: 0.2, nextBp: 0.1 };
+  return { interval: 1.7, delay: 0.2, nextBp: 0.1 };
 }
 
 // --- Engine Math Calculations ---
