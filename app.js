@@ -43,14 +43,14 @@ const ITEM_CAPS = {
 };
 
 const MAX_ROLLS = {
-  cc: 12.0, cd: 80.0, as: 40.0, md: 70.0, rd: 15.0, dmg: 15.0,
+  cc: 12.0, cd: 80.0, as: 40.0, md: 50.0, rd: 15.0, dmg: 15.0,
   sd: 30.0, dc: 20.0, ls: 20.0, bc: 5.0, hr: 4.0, hp: 15.0, scd: 7.0
 };
 
 const BENCHMARKS = {
   "Lora Crit Nuke": 32.1,
   "Ranged Flex (Mira/Lora)": 21.3,
-  "Melee Flex Hybryda (Max DPS)": 58.8,
+  "Melee Flex Hybrid (Max DPS)": 58.8,
   "Melee Anti-Mira (Full MD)": 29.2,
   "Melee Anti-Mira (MD + DC)": 32.0,
   "Melee Tira Bruiser (MD + HP + DC)": 53.0,
@@ -86,8 +86,8 @@ const TARGET_BUILD_SPECS = {
     coreTags: ["cc", "cd", "scd"],
     summary: "6 AS, 6 CC, 3 SCD, 2 LS, 7 CD"
   },
-  "Melee Flex Hybryda (Max DPS)": {
-    name: "Melee Flex Hybryda (Max DPS)",
+  "Melee Flex Hybrid (Max DPS)": {
+    name: "Melee Flex Hybrid (Max DPS)",
     weapon: "M",
     fairy: "Mira",
     altFairies: ["Lora"],
@@ -736,13 +736,14 @@ function loadState() {
         appState.fairy_lvl = data.fairy_lvl !== undefined ? Math.min(parseFloat(data.fairy_lvl) || 0, 20.0) : 20.0;
         let loadedTarget = data.target_build || "Ranged Flex (Mira/Lora)";
         if (loadedTarget === "Post-Quantum Ranged" || loadedTarget === "Post-Quantum Ranged (Fairy)") loadedTarget = "Ranged Flex (Mira/Lora)";
-        if (loadedTarget === "Post-Quantum Melee" || loadedTarget === "Post-Quantum Melee (Fairy)") loadedTarget = "Melee Flex Hybryda (Max DPS)";
+        if (loadedTarget === "Post-Quantum Melee" || loadedTarget === "Post-Quantum Melee (Fairy)" || loadedTarget === "Melee Flex Hybryda (Max DPS)") loadedTarget = "Melee Flex Hybrid (Max DPS)";
         if (!BENCHMARKS[loadedTarget]) loadedTarget = "Ranged Flex (Mira/Lora)";
         appState.target_build = loadedTarget;
         appState.items = Array.isArray(data.items) ? data.items : [...DEFAULT_STATE.items];
         while (appState.items.length < 12) appState.items.push("");
         appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : [];
         appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
+        appState.player_tech_tree = (data.player_tech_tree && typeof data.player_tech_tree === 'object') ? data.player_tech_tree : null;
 
         if (version < 2) {
           appState.items = appState.items.map(migrateLegacyItemString);
@@ -828,7 +829,7 @@ function updateUI() {
   }
 
   // Saturation Monitor Progress Bars
-  const mdCap = (matchObj.slots && matchObj.slots.md) ? matchObj.slots.md * 70.0 : 350.0;
+  const mdCap = (matchObj.slots && matchObj.slots.md) ? matchObj.slots.md * 50.0 : 250.0;
   updateProgressBar('md', core.stats.md, mdCap, core.weaponType === 'R');
   updateProgressBar('rd', core.stats.rd, 100.0, core.weaponType === 'M');
 
@@ -2428,13 +2429,16 @@ function handleJsonImport() {
     appState.fairy_lvl = data.fairy_lvl !== undefined ? Math.min(parseFloat(data.fairy_lvl) || 0, 20.0) : 20.0;
     let impTarget = data.target_build || "Ranged Flex (Mira/Lora)";
     if (impTarget === "Post-Quantum Ranged" || impTarget === "Post-Quantum Ranged (Fairy)") impTarget = "Ranged Flex (Mira/Lora)";
-    if (impTarget === "Post-Quantum Melee" || impTarget === "Post-Quantum Melee (Fairy)") impTarget = "Melee Flex Hybryda (Max DPS)";
+    if (impTarget === "Post-Quantum Melee" || impTarget === "Post-Quantum Melee (Fairy)" || impTarget === "Melee Flex Hybryda (Max DPS)") impTarget = "Melee Flex Hybrid (Max DPS)";
     if (!BENCHMARKS[impTarget]) impTarget = "Ranged Flex (Mira/Lora)";
     appState.target_build = impTarget;
     appState.items = Array.isArray(data.items) ? data.items : [...DEFAULT_STATE.items];
     while (appState.items.length < 12) appState.items.push("");
     appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : [];
     appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
+    if (data.player_tech_tree && typeof data.player_tech_tree === 'object') {
+      appState.player_tech_tree = data.player_tech_tree;
+    }
 
     if (version < 2) {
       appState.items = appState.items.map(migrateLegacyItemString);
