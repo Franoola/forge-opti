@@ -1,4 +1,4 @@
-// --- Player Tech Tree Optimizer Module (100% F2P, All 271 Nodes T1-T6) ---
+// --- Player Tech Tree Optimizer Module (F2P, Tiers 1-5: 235 Nodes) ---
 
 const TECH_TIER_COST_DATA = [
   {
@@ -25,13 +25,10 @@ const TECH_TIER_COST_DATA = [
     tier: 4, label: "T5",
     costs: [3828, 4441, 5151, 5975, 6931],
     times: [241031, 265134, 291648, 320813, 352894]
-  },
-  {
-    tier: 5, label: "T6",
-    costs: [15000, 17000, 20000, 25000, 30000],
-    times: [388183, 427002, 469702, 516672, 568339]
   }
 ];
+
+const RED_POTION_SVG = `<svg class="tech-potion-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9.5" y="2" width="5" height="3" rx="1" fill="#b97a49" stroke="#111" stroke-width="1.2"/><rect x="8" y="4.5" width="8" height="2.4" rx="1" fill="#bdc3c7" stroke="#111" stroke-width="1.1"/><path d="M9.5 7 L6 12.2 A6.8 6.8 0 1 0 18 12.2 L14.5 7 Z" fill="#2c3340" stroke="#111" stroke-width="1.4"/><path d="M6.7 13.3 A5.8 5.8 0 1 0 17.3 13.3 Z" fill="#e74c3c"/><circle cx="9.8" cy="14.5" r="1.4" fill="#ff8a80" opacity="0.85"/></svg>`;
 
 const TECH_NODE_META = {
   // Forge Branch
@@ -40,7 +37,7 @@ const TECH_NODE_META = {
   EquipmentSellPrice: { name: "Equipment Sell Price", short: "Sell Price", perLvl: 1, unit: "%" },
   HammerThiefHammerReward: { name: "Hammer Thief Hammer", short: "Thief Ham.", perLvl: 1, unit: "%" },
   HammerThiefCoinReward: { name: "Hammer Thief Coin", short: "Thief Coin", perLvl: 1, unit: "%" },
-  AutoForge: { name: "Auto Forge", short: "Auto Forge", perLvl: 1, unit: "", maxLvl: 1 },
+  AutoForge: { name: "Auto Forge", short: "Auto Forge", perLvl: 1, unit: " Batch", maxLvl: 1 },
   FreeForgeChance: { name: "Free Forge Chance", short: "Free Forge", perLvl: 1, unit: "%" },
   MaxOfflineReward: { name: "Max Offline Reward", short: "Max Offline", perLvl: 16, unit: "%" },
   CoinOfflineReward: { name: "Coin Offline Reward", short: "Offline Coin", perLvl: 1, unit: "%" },
@@ -68,7 +65,7 @@ const TECH_NODE_META = {
   MountSummonCost: { name: "Mount Summon Cost", short: "Mount Cost", perLvl: 1, unit: "%" },
   ExtraMountChance: { name: "Extra Mount Chance", short: "Extra Mount", perLvl: 2, unit: "%" },
 
-  // Skills & Pets Branch
+  // Skills, Pets & Tech Branch
   TechResearchTimer: { name: "Tech Research Timer", short: "Tech Speed", perLvl: 4, unit: "%" },
   SkillDamage: { name: "Skill Damage", short: "Skill DMG", perLvl: 2, unit: "%" },
   SkillPassiveDamage: { name: "Skill Passive Damage", short: "Skill Pas. DMG", perLvl: 2, unit: "%" },
@@ -83,16 +80,13 @@ const TECH_NODE_META = {
   LegendaryEggTimer: { name: "Legendary Egg Timer", short: "Leg. Egg", perLvl: 10, unit: "%" },
   UltimateEggTimer: { name: "Ultimate Egg Timer", short: "Ult. Egg", perLvl: 10, unit: "%" },
   MythicEggTimer: { name: "Mythic Egg Timer", short: "Mythic Egg", perLvl: 10, unit: "%" },
-  HeroicEggTimer: { name: "Heroic Egg Timer", short: "Heroic Egg", perLvl: 60, unit: "%" },
-  InfiniteEggTimer: { name: "Infinite Egg Timer", short: "Infinite Egg", perLvl: 60, unit: "%" },
-  EternalEggTimer: { name: "Eternal Egg Timer", short: "Eternal Egg", perLvl: 60, unit: "%" },
   ExtraEggChance: { name: "Extra Egg Chance", short: "Extra Egg", perLvl: 2, unit: "%" },
   GhostTownSkillBonus: { name: "Ghost Town Skill Bonus", short: "Ghost Skill", perLvl: 1, unit: "%" },
   ZombieRushTechPotions: { name: "Zombie Rush Tech Potions", short: "Zombie Pot.", perLvl: 2, unit: "%" }
 };
 
 /**
- * Generates exact 271 Player Tech Tree nodes with verified prerequisites and 3-column layer layout.
+ * Generates Tiers 1-5 Player Tech Tree nodes (235 nodes total) matching the exact in-game layout.
  */
 function buildPlayerTechBranches() {
   function makeNode(branch, id, tier, layer, col, type, reqs) {
@@ -117,7 +111,7 @@ function buildPlayerTechBranches() {
     };
   }
 
-  // 1. FORGE (57 nodes, T1-T6)
+  // 1. FORGE (50 nodes, Tiers 1-5)
   const forge = [];
   for (let t = 0; t < 5; t++) {
     const b = t * 10;
@@ -133,15 +127,8 @@ function buildPlayerTechBranches() {
     forge.push(makeNode("forge", b + 8, t, l + 6, 0, "CoinOfflineReward", [b + 7]));
     forge.push(makeNode("forge", b + 9, t, l + 6, 2, "HammerOfflineReward", [b + 7]));
   }
-  forge.push(makeNode("forge", 50, 5, 35, 0, "ForgeTimerSpeed", [48]));
-  forge.push(makeNode("forge", 51, 5, 35, 2, "ForgeUpgradeCost", [49]));
-  forge.push(makeNode("forge", 52, 5, 36, 1, "EquipmentSellPrice", [50, 51]));
-  forge.push(makeNode("forge", 53, 5, 37, 0, "HammerThiefHammerReward", [52]));
-  forge.push(makeNode("forge", 54, 5, 37, 2, "HammerThiefCoinReward", [52]));
-  forge.push(makeNode("forge", 55, 5, 38, 0, "CoinOfflineReward", [53]));
-  forge.push(makeNode("forge", 56, 5, 38, 2, "HammerOfflineReward", [54]));
 
-  // 2. POWER (111 nodes, T1-T6)
+  // 2. POWER (100 nodes, Tiers 1-5)
   const power = [];
   for (let t = 0; t < 5; t++) {
     const b = t * 20;
@@ -167,19 +154,8 @@ function buildPlayerTechBranches() {
     power.push(makeNode("power", b + 18, t, l + 10, 1, "MountSummonCost", [b + 16, b + 17]));
     power.push(makeNode("power", b + 19, t, l + 11, 1, "ExtraMountChance", [b + 18]));
   }
-  power.push(makeNode("power", 100, 5, 60, 0, "WeaponBonus", [99]));
-  power.push(makeNode("power", 101, 5, 60, 2, "HelmetBonus", [99]));
-  power.push(makeNode("power", 102, 5, 61, 0, "GloveBonus", [100]));
-  power.push(makeNode("power", 103, 5, 61, 2, "BodyBonus", [101]));
-  power.push(makeNode("power", 104, 5, 62, 0, "NecklaceBonus", [102]));
-  power.push(makeNode("power", 105, 5, 62, 2, "ShoeBonus", [103]));
-  power.push(makeNode("power", 106, 5, 63, 0, "RingBonus", [104]));
-  power.push(makeNode("power", 107, 5, 63, 2, "BeltBonus", [105]));
-  power.push(makeNode("power", 108, 5, 64, 1, "MountDamage", [106, 107]));
-  power.push(makeNode("power", 109, 5, 65, 1, "MountHealth", [108]));
-  power.push(makeNode("power", 110, 5, 66, 1, "MountSummonCost", [109]));
 
-  // 3. SKILLS & PETS (103 nodes, T1-T6)
+  // 3. SKILLS, PETS & TECH (85 nodes, Tiers 1-5)
   const skills = [];
   for (let t = 0; t < 5; t++) {
     const b = t * 17;
@@ -202,24 +178,6 @@ function buildPlayerTechBranches() {
     skills.push(makeNode("skills", b + 15, t, l + 10, 0, "GhostTownSkillBonus", [b + 14]));
     skills.push(makeNode("skills", b + 16, t, l + 10, 2, "ZombieRushTechPotions", [b + 14]));
   }
-  skills.push(makeNode("skills", 85, 5, 55, 1, "SkillDamage", [83, 84]));
-  skills.push(makeNode("skills", 86, 5, 56, 0, "SkillPassiveDamage", [85]));
-  skills.push(makeNode("skills", 87, 5, 56, 2, "SkillPassiveHealth", [85]));
-  skills.push(makeNode("skills", 88, 5, 57, 1, "TechNodeUpgradeCost", [86, 87]));
-  skills.push(makeNode("skills", 89, 5, 58, 0, "PetBonusDamage", [88]));
-  skills.push(makeNode("skills", 90, 5, 58, 2, "PetBonusHealth", [88]));
-  skills.push(makeNode("skills", 91, 5, 59, 1, "SkillSummonCost", [89, 90]));
-  skills.push(makeNode("skills", 92, 5, 60, 0, "CommonEggTimer", [91]));
-  skills.push(makeNode("skills", 93, 5, 60, 2, "RareEggTimer", [91]));
-  skills.push(makeNode("skills", 94, 5, 61, 0, "EpicEggTimer", [92]));
-  skills.push(makeNode("skills", 95, 5, 61, 2, "LegendaryEggTimer", [93]));
-  skills.push(makeNode("skills", 96, 5, 62, 0, "UltimateEggTimer", [94]));
-  skills.push(makeNode("skills", 97, 5, 62, 2, "MythicEggTimer", [95]));
-  skills.push(makeNode("skills", 98, 5, 63, 0, "HeroicEggTimer", [96]));
-  skills.push(makeNode("skills", 99, 5, 63, 2, "InfiniteEggTimer", [97]));
-  skills.push(makeNode("skills", 100, 5, 64, 1, "EternalEggTimer", [98, 99]));
-  skills.push(makeNode("skills", 101, 5, 65, 0, "GhostTownSkillBonus", [100]));
-  skills.push(makeNode("skills", 102, 5, 65, 2, "ZombieRushTechPotions", [100]));
 
   const branches = { forge, power, skills };
   for (const bKey in branches) {
@@ -235,15 +193,89 @@ function buildPlayerTechBranches() {
 
 const PLAYER_TECH_BRANCHES = buildPlayerTechBranches();
 
-// UI State for Tech Tree Modal
+// UI State for Tech Tree Subpage
 let activeTechTab = "forge";
 let activeTechPlan = { steps: [], byKey: {}, totalCost: 0, totalTimeSec: 0 };
+let selectedTechNode = { branch: "forge", id: 0 };
+
+// --- Custom Game-Style Vector Icons for Each Node Type ---
+
+function getTechNodeIconSvg(type) {
+  const anvil = `<path d="M7 18 H28 L25 22 H21 L23 27 H12 L14 22 H10 Z" fill="#7f8c8d" stroke="#111" stroke-width="1.3"/><rect x="6" y="15" width="22" height="3.5" rx="1" fill="#95a5a6" stroke="#111" stroke-width="1.3"/>`;
+  const hourglassSmall = (x, y) => `<g transform="translate(${x},${y})"><path d="M0 0 H8 L5.2 4.5 L8 9 H0 L2.8 4.5 Z" fill="#5ce1e6" stroke="#111" stroke-width="1.1"/><rect x="-0.5" y="-1" width="9" height="1.5" rx="0.5" fill="#7f8c8d" stroke="#111" stroke-width="0.8"/><rect x="-0.5" y="8.5" width="9" height="1.5" rx="0.5" fill="#7f8c8d" stroke="#111" stroke-width="0.8"/></g>`;
+  const cloverSmall = (x, y) => `<g transform="translate(${x},${y})"><circle cx="3" cy="3" r="2.6" fill="#2ecc71" stroke="#111" stroke-width="1"/><circle cx="7" cy="3" r="2.6" fill="#2ecc71" stroke="#111" stroke-width="1"/><circle cx="3" cy="7" r="2.6" fill="#2ecc71" stroke="#111" stroke-width="1"/><circle cx="7" cy="7" r="2.6" fill="#2ecc71" stroke="#111" stroke-width="1"/><path d="M5 7 L6 12" stroke="#1e8449" stroke-width="1.4" stroke-linecap="round"/></g>`;
+  const priceTag = (x, y, col = "#e74c3c", sym = "$") => `<g transform="translate(${x},${y}) rotate(-18)"><rect x="0" y="0" width="12" height="8" rx="1.5" fill="${col}" stroke="#111" stroke-width="1.2"/><circle cx="2.6" cy="4" r="1.1" fill="#fff"/><text x="7.6" y="6.2" font-size="6.8" font-weight="900" fill="#fff" text-anchor="middle">${sym}</text></g>`;
+  const starBadge = `<polygon points="27,19 28.6,22.4 32.3,22.9 29.6,25.5 30.2,29.2 27,27.4 23.8,29.2 24.4,25.5 21.7,22.9 25.4,22.4" fill="#f1c40f" stroke="#111" stroke-width="1.1"/>`;
+  const miniSword = (x, y) => `<g transform="translate(${x},${y}) rotate(-45)"><rect x="3" y="0" width="3.2" height="11" rx="1" fill="#ecf0f1" stroke="#111" stroke-width="1.1"/><rect x="1.2" y="9" width="6.8" height="2" rx="0.8" fill="#d4ac0d" stroke="#111" stroke-width="1"/><rect x="3.5" y="11" width="2.2" height="3.2" fill="#8e5a2b" stroke="#111" stroke-width="0.9"/></g>`;
+  const miniHeart = (x, y) => `<g transform="translate(${x},${y})"><path d="M6 10.5 C6 10.5 1 7.2 1 3.7 A2.7 2.7 0 0 1 6 2.3 A2.7 2.7 0 0 1 11 3.7 C11 7.2 6 10.5 6 10.5 Z" fill="#e74c3c" stroke="#111" stroke-width="1.2"/></g>`;
+  const keyLeft = (col = "#bdc3c7") => `<g transform="translate(5,10) rotate(-35)"><circle cx="4.5" cy="5.5" r="4" fill="none" stroke="${col}" stroke-width="3"/><circle cx="4.5" cy="5.5" r="4" fill="none" stroke="#111" stroke-width="1.2"/><rect x="8" y="4.2" width="11" height="2.8" fill="${col}" stroke="#111" stroke-width="1.1"/><rect x="14" y="7" width="2.4" height="3" fill="${col}" stroke="#111" stroke-width="1"/></g>`;
+  const horseshoe = `<path d="M10 11 V19 A8 8 0 0 0 26 19 V11 H22 V19 A4 4 0 0 1 14 19 V11 Z" fill="#d0d7de" stroke="#111" stroke-width="1.3"/>`;
+  const paw = (col = "#3498db") => `<g fill="${col}" stroke="#111" stroke-width="1.1"><ellipse cx="14" cy="21" rx="5.2" ry="4.4"/><circle cx="9.2" cy="14" r="2.2"/><circle cx="13.8" cy="12" r="2.2"/><circle cx="18.6" cy="14" r="2.2"/></g>`;
+  const swirl = (col = "#2ecc71") => `<path d="M23 11 A8.5 8.5 0 1 0 25 22 L21 20 A4.5 4.5 0 1 1 20 14 Z" fill="${col}" stroke="#111" stroke-width="1.3"/>`;
+  const zzz = `<text x="24.5" y="13" font-size="7.5" font-weight="900" fill="#ecf0f1" stroke="#111" stroke-width="0.7" font-family="sans-serif">Zzz</text>`;
+  const hammer = `<g transform="translate(8,8) rotate(-35)"><rect x="6" y="8" width="3.5" height="14" rx="1" fill="#b97a49" stroke="#111" stroke-width="1.1"/><rect x="2" y="3" width="12" height="6" rx="1.2" fill="#bdc3c7" stroke="#111" stroke-width="1.2"/></g>`;
+
+  let body = "";
+  const baseType = type.replace("LevelUp", "Bonus");
+
+  if (type === "ForgeTimerSpeed") body = anvil + hourglassSmall(19, 17);
+  else if (type === "ForgeUpgradeCost") body = anvil + priceTag(16, 18, "#e74c3c", "$");
+  else if (type === "EquipmentSellPrice") body = `<path d="M13 13 C10 17 10 25 18 26 C26 25 26 17 23 13 L24 9 H12 Z" fill="#a67c52" stroke="#111" stroke-width="1.3"/><circle cx="13" cy="24" r="4" fill="#f1c40f" stroke="#111" stroke-width="1.2"/><circle cx="18" cy="26" r="4" fill="#f1c40f" stroke="#111" stroke-width="1.2"/>`;
+  else if (type === "HammerThiefHammerReward") body = keyLeft("#bdc3c7") + `<g transform="translate(11,10)">${hammer}</g>`;
+  else if (type === "HammerThiefCoinReward") body = keyLeft("#bdc3c7") + `<circle cx="24" cy="22" r="5" fill="#f1c40f" stroke="#111" stroke-width="1.3"/><text x="24" y="24.5" font-size="7" font-weight="900" fill="#9a7d0a" text-anchor="middle">$</text>`;
+  else if (type === "AutoForge") body = hammer + `<path d="M23 19 V27 M19 23 H27" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M23 19 V27 M19 23 H27" stroke="#111" stroke-width="1" stroke-linecap="round"/>`;
+  else if (type === "FreeForgeChance") body = anvil + cloverSmall(18, 17);
+  else if (type === "MaxOfflineReward") body = hourglassSmall(12, 13) + zzz;
+  else if (type === "CoinOfflineReward") body = `<circle cx="13" cy="21" r="5" fill="#f1c40f" stroke="#111" stroke-width="1.3"/><circle cx="20" cy="24" r="5" fill="#f1c40f" stroke="#111" stroke-width="1.3"/>` + zzz;
+  else if (type === "HammerOfflineReward") body = hammer + zzz;
+  else if (baseType === "WeaponBonus") body = `<g transform="translate(8,8) scale(1.25)">${miniSword(2, 2)}</g>`;
+  else if (baseType === "HelmetBonus") body = `<path d="M11 24 V16 A7 7 0 0 1 25 16 V24 H21 V18 H15 V24 Z" fill="#e5e8ec" stroke="#111" stroke-width="1.3"/><rect x="16.5" y="13" width="3" height="6" fill="#111"/>`;
+  else if (baseType === "GloveBonus") body = `<rect x="9" y="12" width="8" height="12" rx="3" fill="#ecf0f1" stroke="#111" stroke-width="1.2"/><rect x="19" y="12" width="8" height="12" rx="3" fill="#dfe6e9" stroke="#111" stroke-width="1.2"/>`;
+  else if (baseType === "BodyBonus") body = `<path d="M11 11 L15 9 H21 L25 11 L27 16 L23 18 V26 H13 V18 L9 16 Z" fill="#ecf0f1" stroke="#111" stroke-width="1.3"/>`;
+  else if (baseType === "NecklaceBonus") body = `<path d="M11 10 Q18 24 25 10" fill="none" stroke="#bdc3c7" stroke-width="2.4" stroke-linecap="round"/><polygon points="18,17 21,22 18,27 15,22" fill="#5ce1e6" stroke="#111" stroke-width="1.2"/>`;
+  else if (baseType === "ShoeBonus") body = `<ellipse cx="13" cy="18" rx="3.8" ry="6.5" fill="#ecf0f1" stroke="#111" stroke-width="1.3"/><ellipse cx="23" cy="19" rx="3.8" ry="6.5" fill="#dfe6e9" stroke="#111" stroke-width="1.3"/>`;
+  else if (baseType === "RingBonus") body = `<circle cx="18" cy="20" r="6.5" fill="none" stroke="#f1c40f" stroke-width="3.6"/><circle cx="18" cy="20" r="6.5" fill="none" stroke="#111" stroke-width="1.1"/><polygon points="18,10 21,13 18,16 15,13" fill="#5ce1e6" stroke="#111" stroke-width="1.1"/>`;
+  else if (baseType === "BeltBonus") body = `<ellipse cx="18" cy="18" rx="10" ry="5.5" fill="#d0d7de" stroke="#111" stroke-width="1.3"/><rect x="14.5" y="14.5" width="7" height="7" rx="1.2" fill="#f1c40f" stroke="#111" stroke-width="1.2"/>`;
+  else if (type === "MountDamage") body = horseshoe + miniSword(19, 17);
+  else if (type === "MountHealth") body = horseshoe + miniHeart(18, 17);
+  else if (type === "MountSummonCost") body = horseshoe + `<g transform="translate(18,17) rotate(-25)"><circle cx="5" cy="5" r="4" fill="#c88a55" stroke="#111" stroke-width="1.2"/><rect x="8.5" y="4" width="6" height="2.2" fill="#c88a55" stroke="#111" stroke-width="1"/></g>`;
+  else if (type === "ExtraMountChance") body = horseshoe + cloverSmall(18, 17);
+  else if (type === "TechResearchTimer") body = `<g transform="translate(12,11) scale(1.5)">${hourglassSmall(0, 0)}</g>`;
+  else if (type === "SkillDamage") body = swirl("#2ecc71") + miniSword(19, 17);
+  else if (type === "SkillPassiveDamage") body = swirl("#c88a55") + miniSword(19, 17);
+  else if (type === "SkillPassiveHealth") body = swirl("#c88a55") + miniHeart(18, 17);
+  else if (type === "TechNodeUpgradeCost") body = `<g transform="translate(8,12) scale(1.55)">${priceTag(0, 0, "#e74c3c", "$")}</g>`;
+  else if (type === "PetBonusDamage") body = paw("#3498db") + miniSword(19, 17);
+  else if (type === "PetBonusHealth") body = paw("#3498db") + miniHeart(18, 17);
+  else if (type === "SkillSummonCost") body = swirl("#2ecc71") + priceTag(16, 17, "#27ae60", "%");
+  else if (type.endsWith("EggTimer")) {
+    const eggColors = {
+      CommonEggTimer: ["#f5e6c8", "#c8a97e"],
+      RareEggTimer: ["#89c4d7", "#527988"],
+      EpicEggTimer: ["#68d391", "#2f855a"],
+      LegendaryEggTimer: ["#f6e05e", "#d69e2e"],
+      UltimateEggTimer: ["#f56565", "#9b2c2c"],
+      MythicEggTimer: ["#b794f4", "#6b46c1"]
+    };
+    const [shell, spot] = eggColors[type] || ["#ddd", "#888"];
+    body = `<path d="M16 8 C11 8 8 15 8 21 A8 7.5 0 0 0 24 21 C24 15 21 8 16 8 Z" fill="${shell}" stroke="#111" stroke-width="1.3"/><circle cx="13" cy="16" r="2.1" fill="${spot}"/><circle cx="19" cy="19" r="1.8" fill="${spot}"/>` + hourglassSmall(20, 17);
+  }
+  else if (type === "ExtraEggChance") body = paw("#3498db") + cloverSmall(18, 17);
+  else if (type === "GhostTownSkillBonus") body = keyLeft("#2ecc71") + priceTag(17, 17, "#27ae60", "+");
+  else if (type === "ZombieRushTechPotions") {
+    body = keyLeft("#e74c3c") + `<g transform="translate(15,13)">${RED_POTION_SVG.replace('class="tech-potion-ico"', 'width="16" height="16"')}</g>`;
+  }
+
+  if (type.endsWith("LevelUp")) body += starBadge;
+  return `<svg class="tech-node-svg" viewBox="0 0 36 36" aria-hidden="true">${body}</svg>`;
+}
+
+// --- State Management (Tiers 1-5) ---
 
 function getDefaultPlayerTechState() {
   return {
     goal: "pet_asc",
     bottleneck: "balanced",
-    stage: "pre_asc3",
     potions: 0,
     forge: new Array(PLAYER_TECH_BRANCHES.forge.length).fill(0),
     power: new Array(PLAYER_TECH_BRANCHES.power.length).fill(0),
@@ -258,7 +290,6 @@ function ensurePlayerTechState() {
   const st = appState.player_tech_tree;
   if (!["pet_asc", "mount_asc", "forge_asc", "combat"].includes(st.goal)) st.goal = "pet_asc";
   if (!["balanced", "potions", "time"].includes(st.bottleneck)) st.bottleneck = "balanced";
-  if (!["pre_asc3", "asc3_plus"].includes(st.stage)) st.stage = "pre_asc3";
   if (typeof st.potions !== "number" || isNaN(st.potions) || st.potions < 0) st.potions = 0;
 
   for (const bKey of ["forge", "power", "skills"]) {
@@ -301,11 +332,27 @@ function cascadeZeroDependents(branchKey, nodeId, levelsArr) {
   }
 }
 
+function selectAndIncrementTechNode(branchKey, nodeId) {
+  selectedTechNode = { branch: branchKey, id: nodeId };
+  incrementTechNode(branchKey, nodeId);
+}
+
+function handleTechNodeRightClick(event, branchKey, nodeId) {
+  event.preventDefault();
+  selectedTechNode = { branch: branchKey, id: nodeId };
+  decrementTechNode(branchKey, nodeId);
+}
+
 function incrementTechNode(branchKey, nodeId) {
   const st = ensurePlayerTechState();
   const node = PLAYER_TECH_BRANCHES[branchKey][nodeId];
   const cur = st[branchKey][nodeId] || 0;
-  if (cur >= node.maxLvl) return;
+  selectedTechNode = { branch: branchKey, id: nodeId };
+  if (cur >= node.maxLvl) {
+    renderSelectedNodeInspector(st, activeTechPlan);
+    renderSelectedHighlightOnly();
+    return;
+  }
   if (cur === 0) {
     unlockAncestorsToOne(branchKey, nodeId, st[branchKey]);
   }
@@ -317,9 +364,30 @@ function incrementTechNode(branchKey, nodeId) {
 function decrementTechNode(branchKey, nodeId) {
   const st = ensurePlayerTechState();
   const cur = st[branchKey][nodeId] || 0;
-  if (cur <= 0) return;
+  selectedTechNode = { branch: branchKey, id: nodeId };
+  if (cur <= 0) {
+    renderSelectedNodeInspector(st, activeTechPlan);
+    renderSelectedHighlightOnly();
+    return;
+  }
   st[branchKey][nodeId] = cur - 1;
   if (st[branchKey][nodeId] === 0) {
+    cascadeZeroDependents(branchKey, nodeId, st[branchKey]);
+  }
+  saveState();
+  refreshTechTreeUI();
+}
+
+function setTechNodeExactLevel(branchKey, nodeId, targetLvl) {
+  const st = ensurePlayerTechState();
+  const node = PLAYER_TECH_BRANCHES[branchKey][nodeId];
+  selectedTechNode = { branch: branchKey, id: nodeId };
+  const clamped = Math.max(0, Math.min(targetLvl, node.maxLvl));
+  if (clamped > 0) {
+    unlockAncestorsToOne(branchKey, nodeId, st[branchKey]);
+    st[branchKey][nodeId] = clamped;
+  } else {
+    st[branchKey][nodeId] = 0;
     cascadeZeroDependents(branchKey, nodeId, st[branchKey]);
   }
   saveState();
@@ -349,6 +417,14 @@ function quickFillTechTier(branchKey, tierIdx, mode) {
   }
   saveState();
   refreshTechTreeUI();
+}
+
+function renderSelectedHighlightOnly() {
+  document.querySelectorAll(".tech-circle-node.is-selected").forEach(el => el.classList.remove("is-selected"));
+  if (selectedTechNode && selectedTechNode.branch === activeTechTab) {
+    const el = document.getElementById(`tech-node-${selectedTechNode.branch}-${selectedTechNode.id}`);
+    if (el) el.classList.add("is-selected");
+  }
 }
 
 /**
@@ -407,9 +483,6 @@ function getAdjustedCostAndTime(tier, targetLvl, costDiscountPct, speedBonusPct)
   };
 }
 
-/**
- * Returns topological list of missing ancestors (level === 0) required to unlock nodeId.
- */
 function getMissingClosure(branchKey, nodeId, simLevels) {
   const nodes = PLAYER_TECH_BRANCHES[branchKey];
   const visited = new Set();
@@ -428,13 +501,10 @@ function getMissingClosure(branchKey, nodeId, simLevels) {
   }
 
   dfs(nodeId);
-  return order; // includes missing ancestors first, ending with target node itself
+  return order;
 }
 
-/**
- * Builds goal-specific static weights (with real build integration for Combat Power).
- */
-function getGoalWeightMap(goal, stage) {
+function getGoalWeightMap(goal) {
   const w = {};
   for (const k in TECH_NODE_META) w[k] = 0;
 
@@ -446,11 +516,6 @@ function getGoalWeightMap(goal, stage) {
     w.EpicEggTimer = 26;
     w.RareEggTimer = 10;
     w.CommonEggTimer = 4;
-    if (stage === "asc3_plus") {
-      w.EternalEggTimer = 150;
-      w.InfiniteEggTimer = 135;
-      w.HeroicEggTimer = 120;
-    }
   } else if (goal === "mount_asc") {
     w.ExtraMountChance = 155;
     w.MountSummonCost = 145;
@@ -466,7 +531,6 @@ function getGoalWeightMap(goal, stage) {
     w.CoinOfflineReward = 42;
     w.HammerOfflineReward = 42;
   } else {
-    // COMBAT POWER integrated with current build & active fairy
     const core = computeCoreStats(appState.items);
     let slotDmgSum = 0, slotHpSum = 0, petDmg = 0, petHp = 0, mountDmg = 0, mountHp = 0;
     const perSlotDmg = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -519,7 +583,6 @@ function getGoalWeightMap(goal, stage) {
     w.SkillPassiveDamage = 65 * dmgFocusMult;
     w.SkillPassiveHealth = 65 * hpFocusMult;
 
-    // Item level ups give +2 max equip levels (2% base scaling * slot weight)
     w.WeaponLevelUp = 50 * dmgShare(perSlotDmg[5], 0.8) * dmgFocusMult;
     w.GloveLevelUp = 45 * dmgShare(perSlotDmg[2], 0.7) * dmgFocusMult;
     w.NecklaceLevelUp = 45 * dmgShare(perSlotDmg[3], 0.7) * dmgFocusMult;
@@ -529,7 +592,6 @@ function getGoalWeightMap(goal, stage) {
     w.ShoeLevelUp = 42 * hpShare(perSlotHp[6], 0.65) * hpFocusMult;
     w.BeltLevelUp = 42 * hpShare(perSlotHp[7], 0.65) * hpFocusMult;
 
-    // Supporting economy for continuous combat progression
     w.FreeForgeChance = 20;
     w.EquipmentSellPrice = 15;
     w.ForgeUpgradeCost = 18;
@@ -540,9 +602,6 @@ function getGoalWeightMap(goal, stage) {
   return w;
 }
 
-/**
- * Estimates remaining Goal-relevant base cost & time to dynamically price Tech Cost/Speed/Potion nodes.
- */
 function estimateRemainingGoalHorizon(simTree, weights) {
   let remBaseCost = 0;
   let remBaseTime = 0;
@@ -573,21 +632,21 @@ function getDynamicNodeLevelUtility(nodeType, weights, simTree, horizon, bottlen
   const curZombie = mods.ZombieRushTechPotions || 0;
 
   if (nodeType === "TechNodeUpgradeCost") {
-    const effHorizonCost = Math.min(horizon.remBaseCost, 180000);
+    const effHorizonCost = Math.min(horizon.remBaseCost, 150000);
     const savePct = 2.0 / Math.max(100 - curCostRed, 25);
     const bottleMult = bottleneck === "potions" ? 1.55 : (bottleneck === "time" ? 0.55 : 1.0);
     return (effHorizonCost / 1000.0) * savePct * 42.0 * bottleMult;
   }
 
   if (nodeType === "TechResearchTimer") {
-    const effHorizonHours = Math.min(horizon.remBaseTime / 3600.0, 2000);
+    const effHorizonHours = Math.min(horizon.remBaseTime / 3600.0, 1600);
     const speedGain = 4.0 / (100 + curSpeed);
     const bottleMult = bottleneck === "time" ? 1.75 : (bottleneck === "potions" ? 0.65 : 1.0);
     return (effHorizonHours / 24.0) * speedGain * 65.0 * bottleMult;
   }
 
   if (nodeType === "ZombieRushTechPotions") {
-    const effHorizonCost = Math.min(horizon.remBaseCost, 180000);
+    const effHorizonCost = Math.min(horizon.remBaseCost, 150000);
     const incomeGain = 2.0 / (100 + curZombie);
     const bottleMult = bottleneck === "potions" ? 1.65 : (bottleneck === "time" ? 0.35 : 0.9);
     return (effHorizonCost / 1000.0) * incomeGain * 24.0 * bottleMult;
@@ -596,9 +655,6 @@ function getDynamicNodeLevelUtility(nodeType, weights, simTree, horizon, bottlen
   return 0;
 }
 
-/**
- * Computes optimal continuous green upgrade sequence across Forge, Power, and Skills & Pets (no Gems).
- */
 function computeOptimalTechPath(maxAtomicSteps = 22) {
   const st = ensurePlayerTechState();
   const simTree = {
@@ -607,7 +663,7 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
     skills: [...st.skills]
   };
 
-  const weights = getGoalWeightMap(st.goal, st.stage);
+  const weights = getGoalWeightMap(st.goal);
   const rawSteps = [];
 
   for (let iter = 0; iter < maxAtomicSteps; iter++) {
@@ -630,7 +686,6 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
         const directUtil = getDynamicNodeLevelUtility(n.type, weights, simTree, horizon, st.bottleneck);
         if (directUtil <= 0) continue;
 
-        // Evaluate either immediate next level or missing ancestor closure (with all parents >= 1)
         const isUnlocked = curLvl > 0 || arePrereqsMet(bKey, n.id, arr);
         const actions = [];
 
@@ -638,7 +693,7 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
           actions.push({ branch: bKey, node: n, toLvl: curLvl + 1, isRush: false });
         } else {
           const closure = getMissingClosure(bKey, n.id, arr);
-          if (closure.length > 22) continue; // keep lookahead within ~1 full tier per jump
+          if (closure.length > 22) continue;
           for (let ci = 0; ci < closure.length; ci++) {
             const cn = closure[ci];
             const isTarget = cn.id === n.id;
@@ -656,8 +711,7 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
           const adj = getAdjustedCostAndTime(act.node.tier, act.toLvl, localCostDisc, localSpeed);
           sumCost += adj.cost;
           sumTime += adj.time;
-          const u = getDynamicNodeLevelUtility(act.node.type, weights, simTree, horizon, st.bottleneck);
-          sumUtil += u;
+          sumUtil += getDynamicNodeLevelUtility(act.node.type, weights, simTree, horizon, st.bottleneck);
           if (act.node.type === "TechNodeUpgradeCost") localCostDisc += act.node.perLvl;
           if (act.node.type === "TechResearchTimer") localSpeed += act.node.perLvl;
         }
@@ -702,7 +756,6 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
     if (rawSteps.length >= maxAtomicSteps) break;
   }
 
-  // Merge consecutive steps on the same node into crisp milestones (e.g. 0 -> 5 MAX or 0 -> 1 RUSH)
   const groupedSteps = [];
   for (const s of rawSteps) {
     const prev = groupedSteps[groupedSteps.length - 1];
@@ -716,7 +769,6 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
     }
   }
 
-  // Compute remaining total milestones across highlighted steps & check max vs rush label
   const byKey = {};
   let totalCost = 0;
   let totalTimeSec = 0;
@@ -741,35 +793,63 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
   return { steps: groupedSteps, byKey, totalCost, totalTimeSec };
 }
 
-// --- Rendering Visual Layered Tree, SVG Connectors & Next Moves Queue ---
+// --- Full-Page Subpage Opening / Closing & Rendering ---
 
-function openTechTreeModal() {
+function openTechTreePage() {
   ensurePlayerTechState();
   syncTechTreeControls();
-  document.getElementById("tech-tree-modal").classList.remove("hidden");
+
+  const header = document.getElementById("app-header");
+  const main = document.getElementById("main-optimizer-view");
+  const footer = document.getElementById("app-footer");
+  const page = document.getElementById("tech-tree-page");
+
+  if (header) header.classList.add("hidden");
+  if (main) main.classList.add("hidden");
+  if (footer) footer.classList.add("hidden");
+  if (page) page.classList.remove("hidden");
+
+  window.scrollTo(0, 0);
   refreshTechTreeUI();
+}
+
+function closeTechTreePage() {
+  const header = document.getElementById("app-header");
+  const main = document.getElementById("main-optimizer-view");
+  const footer = document.getElementById("app-footer");
+  const page = document.getElementById("tech-tree-page");
+
+  if (page) page.classList.add("hidden");
+  if (header) header.classList.remove("hidden");
+  if (main) main.classList.remove("hidden");
+  if (footer) footer.classList.remove("hidden");
+
+  window.scrollTo(0, 0);
 }
 
 function syncTechTreeControls() {
   const st = ensurePlayerTechState();
   const goalSel = document.getElementById("select-tech-goal");
   const bottleSel = document.getElementById("select-tech-bottleneck");
-  const stageSel = document.getElementById("select-tech-stage");
   const potInp = document.getElementById("inp-tech-potions");
 
   if (goalSel) goalSel.value = st.goal;
   if (bottleSel) bottleSel.value = st.bottleneck;
-  if (stageSel) stageSel.value = st.stage;
   if (potInp) potInp.value = st.potions > 0 ? String(st.potions) : "";
 }
 
 function refreshTechTreeUI() {
   const st = ensurePlayerTechState();
   activeTechPlan = computeOptimalTechPath(24);
+  if (!selectedTechNode || !PLAYER_TECH_BRANCHES[selectedTechNode.branch][selectedTechNode.id]) {
+    const first = activeTechPlan.steps[0];
+    selectedTechNode = first ? { branch: first.branch, id: first.node.id } : { branch: activeTechTab, id: 0 };
+  }
   renderTechSummaryBanner(st, activeTechPlan);
   renderTechTabsBadges(st, activeTechPlan);
   renderTechNextQueue(st, activeTechPlan);
   renderActiveTechBranchCanvas(activeTechTab, st, activeTechPlan);
+  renderSelectedNodeInspector(st, activeTechPlan);
 }
 
 function renderTechSummaryBanner(st, plan) {
@@ -788,14 +868,14 @@ function renderTechSummaryBanner(st, plan) {
 
   banner.innerHTML = `
     <div class="tech-stat-chips">
-      <span class="tech-chip">🧪 Tech Cost: <b>-${techCostDisc}%</b></span>
+      <span class="tech-chip">${RED_POTION_SVG} Tech Cost: <b>-${techCostDisc}%</b></span>
       <span class="tech-chip">⚡ Tech Speed: <b>+${techSpd}%</b></span>
-      <span class="tech-chip">🔨 Forge Cost/Spd: <b>-${forgeCostDisc}% / +${forgeSpd}%</b></span>
+      <span class="tech-chip">🔨 Forge: <b>-${forgeCostDisc}% / +${forgeSpd}%</b></span>
       <span class="tech-chip">🐎 Mount: <b>${mountCost} CW (+${extraMount}%)</b></span>
-      <span class="tech-chip">🥚 Extra Egg/Mythic: <b>+${extraEgg}% / +${mythEggSpd}%</b></span>
+      <span class="tech-chip">🥚 Extra/Mythic: <b>+${extraEgg}% / +${mythEggSpd}%</b></span>
     </div>
     <div class="tech-path-totals">
-      Green Path (${plan.steps.length} steps): <b>🧪 ${plan.totalCost.toLocaleString("en-US")} Potions</b> • <b>⏱️ ${formatDurationCompact(plan.totalTimeSec)}</b>
+      Green Path (${plan.steps.length} steps): <b>${RED_POTION_SVG} ${plan.totalCost.toLocaleString("en-US")}</b> • <b>⏱️ ${formatDurationCompact(plan.totalTimeSec)}</b>
     </div>
   `;
 }
@@ -812,9 +892,10 @@ function renderTechTabsBadges(st, plan) {
 
     const lvlSum = st[bKey].reduce((a, b) => a + b, 0);
     const maxSum = PLAYER_TECH_BRANCHES[bKey].reduce((a, n) => a + n.maxLvl, 0);
-    const labels = { forge: "🔨 Forge", power: "⚔️ Power", skills: "🐾 Skills & Pets" };
+    const pct = maxSum > 0 ? ((lvlSum / maxSum) * 100).toFixed(1) : "0.0";
+    const labels = { forge: "🔨 Forge", power: "⚔️ Power", skills: "🐾 Skills, Pets & Tech" };
     const badge = counts[bKey] > 0 ? ` <span class="tech-tab-green-dot">${counts[bKey]}</span>` : "";
-    btn.innerHTML = `${labels[bKey]} <span style="opacity:0.75; font-size:0.72rem;">(${lvlSum}/${maxSum})</span>${badge}`;
+    btn.innerHTML = `${labels[bKey]} <span class="tech-tab-pct">${pct}%</span>${badge}`;
   }
 }
 
@@ -823,7 +904,7 @@ function renderTechNextQueue(st, plan) {
   if (!container) return;
 
   if (!plan.steps || plan.steps.length === 0) {
-    container.innerHTML = `<div style="color:#2ecc71; font-weight:700; font-size:0.82rem; padding:4px;">🏆 All target nodes for this Goal are maxed!</div>`;
+    container.innerHTML = `<div style="color:#27ae60; font-weight:700; font-size:0.82rem; padding:4px;">🏆 All Tier 1–5 target nodes for this Goal are maxed!</div>`;
     return;
   }
 
@@ -833,7 +914,9 @@ function renderTechNextQueue(st, plan) {
   container.innerHTML = plan.steps.slice(0, 8).map(step => {
     runningPotions += step.cost;
     const canAfford = st.potions > 0 && runningPotions <= st.potions;
-    const affordDot = st.potions > 0 ? (canAfford ? "🟢" : "🔴") : "";
+    const affordTag = st.potions > 0
+      ? `<span class="tq-afford ${canAfford ? "ok" : "no"}">${canAfford ? "READY" : "LOW"}</span>`
+      : "";
     const isNext = step.stepNum === 1;
     const tierLbl = TECH_TIER_COST_DATA[step.node.tier].label;
 
@@ -845,24 +928,26 @@ function renderTechNextQueue(st, plan) {
           <span class="tq-badge ${step.actionBadge === 'MAX' ? 'badge-max' : 'badge-rush'}">${step.actionBadge}</span>
         </div>
         <div class="tq-name">${step.node.short} <span style="opacity:0.8;">(${step.fromLvl}➔${step.toLvl})</span></div>
-        <div class="tq-cost">${affordDot} 🧪${step.cost.toLocaleString("en-US")} • ⏱️${formatDurationCompact(step.time)}</div>
+        <div class="tq-cost">${affordTag}${RED_POTION_SVG}${step.cost.toLocaleString("en-US")} • ⏱️${formatDurationCompact(step.time)}</div>
       </button>
     `;
   }).join("");
 }
 
 function focusTechNode(branchKey, nodeId) {
+  selectedTechNode = { branch: branchKey, id: nodeId };
   if (activeTechTab !== branchKey) {
     activeTechTab = branchKey;
-    const st = ensurePlayerTechState();
-    renderTechTabsBadges(st, activeTechPlan);
-    renderActiveTechBranchCanvas(activeTechTab, st, activeTechPlan);
+    refreshTechTreeUI();
+  } else {
+    renderSelectedNodeInspector(ensurePlayerTechState(), activeTechPlan);
+    renderSelectedHighlightOnly();
   }
   const el = document.getElementById(`tech-node-${branchKey}-${nodeId}`);
   if (el) {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.classList.add("tech-node-ping");
-    setTimeout(() => el.classList.remove("tech-node-ping"), 1200);
+    setTimeout(() => el.classList.remove("tech-node-ping"), 1100);
   }
 }
 
@@ -872,182 +957,246 @@ function renderActiveTechBranchCanvas(branchKey, st, plan) {
 
   const nodes = PLAYER_TECH_BRANCHES[branchKey];
   const arr = st[branchKey];
-  const tiers = [0, 1, 2, 3, 4, 5];
 
-  let html = "";
-  for (const t of tiers) {
-    const tierNodes = nodes.filter(n => n.tier === t);
-    const layersMap = {};
-    for (const n of tierNodes) {
-      if (!layersMap[n.layer]) layersMap[n.layer] = [];
-      layersMap[n.layer].push(n);
+  const layersMap = {};
+  const tierStartLayer = {};
+  for (const n of nodes) {
+    if (!layersMap[n.layer]) layersMap[n.layer] = [];
+    layersMap[n.layer].push(n);
+    if (tierStartLayer[n.tier] === undefined || n.layer < tierStartLayer[n.tier]) {
+      tierStartLayer[n.tier] = n.layer;
     }
-    const sortedLayers = Object.keys(layersMap).map(Number).sort((a, b) => a - b);
-    const tierLvls = tierNodes.reduce((sum, n) => sum + (arr[n.id] || 0), 0);
-    const tierMax = tierNodes.reduce((sum, n) => sum + n.maxLvl, 0);
+  }
+  const sortedLayers = Object.keys(layersMap).map(Number).sort((a, b) => a - b);
 
-    let rowsHtml = "";
-    for (const l of sortedLayers) {
-      const cols = [null, null, null];
-      for (const n of layersMap[l]) {
-        cols[n.col] = n;
-      }
-
-      const cellsHtml = cols.map(n => {
-        if (!n) return `<div class="tech-cell-empty"></div>`;
-
-        const cur = arr[n.id] || 0;
-        const unlocked = cur > 0 || arePrereqsMet(branchKey, n.id, arr);
-        const pathInfo = plan.byKey[n.key] || null;
-        const isNext = pathInfo && pathInfo.isNext;
-        const isOnPath = !!pathInfo;
-        const isMaxed = cur >= n.maxLvl;
-
-        const nextLvlTarget = Math.min(cur + 1, n.maxLvl);
-        const mods = computeTechModifiers(st);
-        const adjNext = !isMaxed
-          ? getAdjustedCostAndTime(n.tier, nextLvlTarget, mods.TechNodeUpgradeCost || 0, mods.TechResearchTimer || 0)
-          : null;
-
-        let cls = "tech-node-card";
-        if (isMaxed) cls += " is-maxed";
-        else if (cur > 0) cls += " is-active";
-        else if (unlocked) cls += " is-unlocked";
-        else cls += " is-locked";
-
-        if (isNext) cls += " path-next";
-        else if (isOnPath) cls += " path-green";
-
-        const pathBadge = pathInfo
-          ? `<span class="tech-path-pill ${isNext ? "pill-next" : ""}">#${pathInfo.stepNum} ${pathInfo.actionBadge}</span>`
-          : "";
-
-        const curVal = cur * n.perLvl;
-        const curText = cur > 0 ? `+${curVal}${n.unit}` : `+${n.perLvl}${n.unit}/lv`;
-        const costTitle = adjNext
-          ? `Next lvl (${nextLvlTarget}/${n.maxLvl}): ${adjNext.cost.toLocaleString("en-US")} Potions, ${formatDurationCompact(adjNext.time)}`
-          : "MAXED";
-
-        return `
-          <div id="tech-node-${branchKey}-${n.id}" class="${cls}" title="${n.name} (${costTitle})" data-branch="${branchKey}" data-id="${n.id}">
-            ${pathBadge}
-            <div class="tech-node-name" onclick="incrementTechNode('${branchKey}', ${n.id})">${n.short}</div>
-            <div class="tech-node-bonus" onclick="incrementTechNode('${branchKey}', ${n.id})">${curText}</div>
-            <div class="tech-node-controls">
-              <button class="tech-btn-step" onclick="decrementTechNode('${branchKey}', ${n.id})" ${cur <= 0 ? "disabled" : ""}>−</button>
-              <span class="tech-node-lvl">${cur}/${n.maxLvl}</span>
-              <button class="tech-btn-step" onclick="incrementTechNode('${branchKey}', ${n.id})" ${isMaxed ? "disabled" : ""}>+</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      rowsHtml += `<div class="tech-layer-row" data-layer="${l}">${cellsHtml}</div>`;
-    }
-
-    html += `
-      <div class="tech-tier-block" id="tech-tier-${branchKey}-${t}">
-        <div class="tech-tier-header">
-          <span class="tech-tier-title">TIER ${t + 1} <span style="opacity:0.75; font-weight:600;">(${tierLvls}/${tierMax})</span></span>
-          <div class="tech-tier-actions">
-            <button class="btn-sm btn-del" onclick="quickFillTechTier('${branchKey}', ${t}, 'zero')">All 0</button>
-            <button class="btn-sm btn-edit" onclick="quickFillTechTier('${branchKey}', ${t}, 'one')">All 1/5</button>
-            <button class="btn-sm tech-btn-max" onclick="quickFillTechTier('${branchKey}', ${t}, 'max')">Max T${t + 1}</button>
-          </div>
-        </div>
-        <div class="tech-tier-graph-wrap" data-branch="${branchKey}">
-          <svg class="tech-svg-lines" id="tech-svg-${branchKey}-${t}"></svg>
-          <div class="tech-layers-stack">${rowsHtml}</div>
-        </div>
-      </div>
-    `;
+  // Reverse lookup: which tier begins at layer L
+  const tierStartingAtLayer = {};
+  for (let t = 0; t < 5; t++) {
+    if (tierStartLayer[t] !== undefined) tierStartingAtLayer[tierStartLayer[t]] = t;
   }
 
-  container.innerHTML = html;
+  let rowsHtml = "";
+  for (const l of sortedLayers) {
+    if (tierStartingAtLayer[l] !== undefined) {
+      const t = tierStartingAtLayer[l];
+      const tierNodes = nodes.filter(n => n.tier === t);
+      const tierLvls = tierNodes.reduce((sum, n) => sum + (arr[n.id] || 0), 0);
+      const tierMax = tierNodes.reduce((sum, n) => sum + n.maxLvl, 0);
+      rowsHtml += `
+        <div class="tech-tier-marker" data-tier="${t}">
+          <div class="tech-tier-left">
+            <span class="tech-tier-badge">TIER ${t + 1}</span>
+            <span class="tech-tier-prog">${tierLvls}/${tierMax}</span>
+          </div>
+          <div class="tech-tier-line-gap"></div>
+          <div class="tech-tier-quick">
+            <button class="tech-q-btn q-zero" onclick="quickFillTechTier('${branchKey}', ${t}, 'zero')" title="Reset Tier ${t + 1}">0</button>
+            <button class="tech-q-btn q-one" onclick="quickFillTechTier('${branchKey}', ${t}, 'one')" title="Set Tier ${t + 1} unlocked to 1/5">1/5</button>
+            <button class="tech-q-btn q-max" onclick="quickFillTechTier('${branchKey}', ${t}, 'max')" title="Max Tier ${t + 1}">Max</button>
+          </div>
+        </div>
+      `;
+    }
 
-  // Draw SVG prerequisite lines after layout settles
+    const cols = [null, null, null];
+    for (const n of layersMap[l]) cols[n.col] = n;
+
+    const cellsHtml = cols.map(n => {
+      if (!n) return `<div class="tech-cell-empty"></div>`;
+
+      const cur = arr[n.id] || 0;
+      const unlocked = cur > 0 || arePrereqsMet(branchKey, n.id, arr);
+      const pathInfo = plan.byKey[n.key] || null;
+      const isNext = pathInfo && pathInfo.isNext;
+      const isOnPath = !!pathInfo;
+      const isMaxed = cur >= n.maxLvl;
+      const isSelected = selectedTechNode && selectedTechNode.branch === branchKey && selectedTechNode.id === n.id;
+
+      let cls = "tech-circle-node";
+      if (isMaxed) cls += " is-maxed";
+      else if (cur > 0) cls += " is-active";
+      else if (unlocked) cls += " is-unlocked";
+      else cls += " is-locked";
+
+      if (isNext) cls += " path-next";
+      else if (isOnPath) cls += " path-green";
+      if (isSelected) cls += " is-selected";
+
+      const pathBadge = pathInfo
+        ? `<span class="tech-path-pill ${isNext ? "pill-next" : ""}">#${pathInfo.stepNum}</span>`
+        : "";
+      const lvlLabel = isMaxed ? "Max" : `${cur}/${n.maxLvl}`;
+
+      return `
+        <div class="tech-node-slot">
+          <div id="tech-node-${branchKey}-${n.id}"
+               class="${cls}"
+               title="${n.name} (${lvlLabel}) — Left click: +1 | Right click: -1"
+               onclick="selectAndIncrementTechNode('${branchKey}', ${n.id})"
+               oncontextmenu="handleTechNodeRightClick(event, '${branchKey}', ${n.id})">
+            ${pathBadge}
+            ${getTechNodeIconSvg(n.type)}
+          </div>
+          <div class="tech-circle-lbl ${isMaxed ? "lbl-max" : (isOnPath ? "lbl-path" : "")}">${lvlLabel}</div>
+        </div>
+      `;
+    }).join("");
+
+    rowsHtml += `<div class="tech-layer-row" data-layer="${l}">${cellsHtml}</div>`;
+  }
+
+  container.innerHTML = `
+    <div class="tech-tree-graph-wrap" id="tech-tree-graph-wrap">
+      <svg class="tech-svg-lines" id="tech-tree-svg"></svg>
+      <div class="tech-layers-stack">${rowsHtml}</div>
+    </div>
+  `;
+
+  drawTechTreeSvgEdges(branchKey, st, plan);
   requestAnimationFrame(() => drawTechTreeSvgEdges(branchKey, st, plan));
 }
 
+/**
+ * Renders orthogonal game-style connector pipes (straight, T-split, T-merge, and + cross junctions)
+ * continuously from Tier 1 through Tier 5.
+ */
 function drawTechTreeSvgEdges(branchKey, st, plan) {
+  const wrap = document.getElementById("tech-tree-graph-wrap");
+  const svg = document.getElementById("tech-tree-svg");
+  if (!wrap || !svg) return;
+
+  const wrapRect = wrap.getBoundingClientRect();
+  if (wrapRect.width === 0) return;
+
+  svg.setAttribute("width", wrapRect.width);
+  svg.setAttribute("height", wrapRect.height);
+  svg.setAttribute("viewBox", `0 0 ${wrapRect.width} ${wrapRect.height}`);
+
   const nodes = PLAYER_TECH_BRANCHES[branchKey];
   const arr = st[branchKey];
 
-  for (let t = 0; t < 6; t++) {
-    const wrap = document.querySelector(`#tech-tier-${branchKey}-${t} .tech-tier-graph-wrap`);
-    const svg = document.getElementById(`tech-svg-${branchKey}-${t}`);
-    if (!wrap || !svg) continue;
-
-    const wrapRect = wrap.getBoundingClientRect();
-    if (wrapRect.width === 0) continue;
-
-    svg.setAttribute("width", wrapRect.width);
-    svg.setAttribute("height", wrapRect.height);
-    svg.setAttribute("viewBox", `0 0 ${wrapRect.width} ${wrapRect.height}`);
-
-    let linesHtml = "";
-    const tierNodes = nodes.filter(n => n.tier === t);
-
-    for (const child of tierNodes) {
-      const childEl = document.getElementById(`tech-node-${branchKey}-${child.id}`);
-      if (!childEl) continue;
-      const cRect = childEl.getBoundingClientRect();
-      const x2 = (cRect.left - wrapRect.left) + (cRect.width / 2);
-      const y2 = (cRect.top - wrapRect.top);
-
-      for (const pId of child.reqs) {
-        const parent = nodes[pId];
-        let x1 = x2;
-        let y1 = 0;
-        let parentVisible = false;
-
-        if (parent.tier === t) {
-          const parentEl = document.getElementById(`tech-node-${branchKey}-${parent.id}`);
-          if (parentEl) {
-            const pRect = parentEl.getBoundingClientRect();
-            x1 = (pRect.left - wrapRect.left) + (pRect.width / 2);
-            y1 = (pRect.bottom - wrapRect.top);
-            parentVisible = true;
-          }
-        } else {
-          // Cross-tier incoming link from previous tier
-          x1 = x2;
-          y1 = 0;
-          parentVisible = true;
-        }
-
-        if (!parentVisible) continue;
-
-        const childOnPath = !!plan.byKey[child.key];
-        const parentOnPath = !!plan.byKey[parent.key];
-        const parentActive = (arr[parent.id] || 0) >= 1;
-        const childActive = (arr[child.id] || 0) >= 1;
-
-        let stroke = "rgba(127, 140, 141, 0.35)";
-        let strokeWidth = "2";
-        let dash = "4,3";
-
-        if (childOnPath && (parentActive || parentOnPath)) {
-          stroke = "#2ecc71";
-          strokeWidth = "3.2";
-          dash = "none";
-        } else if (parentActive && childActive) {
-          stroke = "#3498db";
-          strokeWidth = "2.5";
-          dash = "none";
-        } else if (parentActive) {
-          stroke = "rgba(52, 152, 219, 0.55)";
-          strokeWidth = "2";
-          dash = "none";
-        }
-
-        const midY = (y1 + y2) / 2;
-        linesHtml += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-dasharray="${dash}" />`;
-      }
-    }
-
-    svg.innerHTML = linesHtml;
+  const coords = {};
+  for (const n of nodes) {
+    const el = document.getElementById(`tech-node-${branchKey}-${n.id}`);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    coords[n.id] = {
+      cx: (r.left - wrapRect.left) + (r.width / 2),
+      cy: (r.top - wrapRect.top) + (r.height / 2),
+      top: r.top - wrapRect.top,
+      bottom: r.bottom - wrapRect.top
+    };
   }
+
+  let pathsHtml = "";
+  const spineCenterX = wrapRect.width / 2;
+
+  for (const child of nodes) {
+    const c = coords[child.id];
+    if (!c) continue;
+
+    for (const pId of child.reqs) {
+      const parent = nodes[pId];
+      const p = coords[pId];
+      if (!p) continue;
+
+      const childOnPath = !!plan.byKey[child.key];
+      const parentOnPath = !!plan.byKey[parent.key];
+      const parentActive = (arr[parent.id] || 0) >= 1;
+      const childActive = (arr[child.id] || 0) >= 1;
+
+      let stroke = "#4b5568";
+      let strokeWidth = "2.5";
+
+      if (childOnPath && (parentActive || parentOnPath)) {
+        stroke = "#27ae60";
+        strokeWidth = "3.4";
+      } else if (parentActive && childActive) {
+        stroke = "#b87b48";
+        strokeWidth = "3";
+      } else if (parentActive) {
+        stroke = "#6c7a96";
+        strokeWidth = "2.5";
+      }
+
+      let d = "";
+      if (parent.col === child.col) {
+        // Straight vertical segment (even across tier headers)
+        d = `M ${p.cx.toFixed(1)} ${p.cy.toFixed(1)} L ${c.cx.toFixed(1)} ${c.cy.toFixed(1)}`;
+      } else if (parent.col === 1 && child.col !== 1) {
+        // Check if child belongs to a + diamond (child feeds back into col 1 next row)
+        const isDiamond = child.children.some(cid => nodes[cid] && nodes[cid].col === 1);
+        if (isDiamond) {
+          d = `M ${p.cx.toFixed(1)} ${p.cy.toFixed(1)} L ${p.cx.toFixed(1)} ${c.cy.toFixed(1)} L ${c.cx.toFixed(1)} ${c.cy.toFixed(1)}`;
+        } else {
+          // T-split cleanly above child row
+          const midY = (p.bottom + c.top) / 2;
+          d = `M ${p.cx.toFixed(1)} ${p.cy.toFixed(1)} L ${p.cx.toFixed(1)} ${midY.toFixed(1)} L ${c.cx.toFixed(1)} ${midY.toFixed(1)} L ${c.cx.toFixed(1)} ${c.cy.toFixed(1)}`;
+        }
+      } else {
+        // Side parent -> center child (T-merge through parent row center Y, matching game screenshots!)
+        d = `M ${p.cx.toFixed(1)} ${p.cy.toFixed(1)} L ${(spineCenterX).toFixed(1)} ${p.cy.toFixed(1)} L ${c.cx.toFixed(1)} ${c.cy.toFixed(1)}`;
+      }
+
+      // Draw priority order cleanly so active/green pipes overlay grey pipes
+      pathsHtml += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" data-prio="${stroke === '#27ae60' ? 3 : (stroke === '#b87b48' ? 2 : 1)}" />`;
+    }
+  }
+
+  // Reorder paths by priority cleanly so green highlights stay crisp on top of neutral grey intersections
+  const wrapper = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  wrapper.innerHTML = pathsHtml;
+  const allPaths = Array.from(wrapper.querySelectorAll("path"));
+  allPaths.sort((a, b) => Number(a.getAttribute("data-prio")) - Number(b.getAttribute("data-prio")));
+  svg.innerHTML = "";
+  allPaths.forEach(pEl => svg.appendChild(pEl));
+}
+
+function renderSelectedNodeInspector(st, plan) {
+  const bar = document.getElementById("tech-node-inspector");
+  if (!bar) return;
+
+  const branchKey = selectedTechNode ? selectedTechNode.branch : activeTechTab;
+  const nodeId = selectedTechNode ? selectedTechNode.id : 0;
+  const node = PLAYER_TECH_BRANCHES[branchKey][nodeId] || PLAYER_TECH_BRANCHES[activeTechTab][0];
+  const cur = st[node.branch][node.id] || 0;
+  const isMaxed = cur >= node.maxLvl;
+  const mods = computeTechModifiers(st);
+  const nextAdj = !isMaxed
+    ? getAdjustedCostAndTime(node.tier, cur + 1, mods.TechNodeUpgradeCost || 0, mods.TechResearchTimer || 0)
+    : null;
+
+  const curBonus = `+${cur * node.perLvl}${node.unit}`;
+  const nextBonus = !isMaxed ? `+${(cur + 1) * node.perLvl}${node.unit}` : "Maxed";
+  const pathInfo = plan.byKey[node.key];
+  const recTag = pathInfo ? `<span class="ins-rec-badge">#${pathInfo.stepNum} ${pathInfo.actionBadge}</span>` : "";
+  const branchNames = { forge: "Forge", power: "Power", skills: "Skills, Pets & Tech" };
+
+  let ringCls = "ins-ico-ring";
+  if (isMaxed) ringCls += " is-maxed";
+  else if (cur > 0) ringCls += " is-active";
+  else if (pathInfo) ringCls += " path-green";
+
+  bar.innerHTML = `
+    <div class="ins-left">
+      <div class="${ringCls}">${getTechNodeIconSvg(node.type)}</div>
+      <div class="ins-meta">
+        <div class="ins-title">${node.name} ${recTag}</div>
+        <div class="ins-sub">${branchNames[node.branch]} • Tier ${node.tier + 1} • Lvl <b>${cur}/${node.maxLvl}</b> • Effect: <b>${curBonus}</b> ${!isMaxed ? `➔ <span style="color:#27ae60;">${nextBonus}</span>` : ""}</div>
+      </div>
+    </div>
+    <div class="ins-right">
+      <div class="ins-cost">
+        ${nextAdj ? `${RED_POTION_SVG} <b>${nextAdj.cost.toLocaleString("en-US")}</b> • ⏱️ ${formatDurationCompact(nextAdj.time)}` : `<span style="color:#d94343; font-weight:800;">MAXED</span>`}
+      </div>
+      <div class="ins-btns">
+        <button class="tech-ins-btn" onclick="decrementTechNode('${node.branch}', ${node.id})" ${cur <= 0 ? "disabled" : ""}>−1</button>
+        <button class="tech-ins-btn btn-ins-plus" onclick="incrementTechNode('${node.branch}', ${node.id})" ${isMaxed ? "disabled" : ""}>+1</button>
+        <button class="tech-ins-btn" onclick="setTechNodeExactLevel('${node.branch}', ${node.id}, 1)" ${cur === 1 ? "disabled" : ""}>1/${node.maxLvl}</button>
+        <button class="tech-ins-btn btn-ins-max" onclick="setTechNodeExactLevel('${node.branch}', ${node.id}, ${node.maxLvl})" ${isMaxed ? "disabled" : ""}>Max</button>
+      </div>
+    </div>
+  `;
 }
 
 function resetAllPlayerTech() {
@@ -1080,7 +1229,6 @@ function applyTechJsonImport() {
     if (!raw || typeof raw !== "object") throw new Error("Invalid JSON");
     const st = ensurePlayerTechState();
 
-    // Support native { forge, power, skills } and nested techTree JSON formats
     const treeSrc = raw.techTree && typeof raw.techTree === "object" ? raw.techTree : raw;
     const mapKeys = {
       forge: ["forge", "Forge", "forgeTech"],
@@ -1114,7 +1262,6 @@ function applyTechJsonImport() {
       }
     }
 
-    // Enforce DAG validity (cascade zero any orphaned nodes)
     for (const bKey of ["forge", "power", "skills"]) {
       const nodes = PLAYER_TECH_BRANCHES[bKey];
       for (const n of nodes) {
@@ -1135,13 +1282,17 @@ function applyTechJsonImport() {
 
 window.addEventListener("DOMContentLoaded", () => {
   const btnOpen = document.getElementById("btn-open-tech-tree");
-  if (btnOpen) btnOpen.addEventListener("click", openTechTreeModal);
+  if (btnOpen) btnOpen.addEventListener("click", openTechTreePage);
+
+  const btnBack = document.getElementById("btn-tech-back");
+  if (btnBack) btnBack.addEventListener("click", closeTechTreePage);
 
   for (const bKey of ["forge", "power", "skills"]) {
     const tabBtn = document.getElementById(`btn-tech-tab-${bKey}`);
     if (tabBtn) {
       tabBtn.addEventListener("click", () => {
         activeTechTab = bKey;
+        selectedTechNode = { branch: bKey, id: 0 };
         refreshTechTreeUI();
       });
     }
@@ -1167,16 +1318,6 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const stageSel = document.getElementById("select-tech-stage");
-  if (stageSel) {
-    stageSel.addEventListener("change", (e) => {
-      const st = ensurePlayerTechState();
-      st.stage = e.target.value;
-      saveState();
-      refreshTechTreeUI();
-    });
-  }
-
   const potInp = document.getElementById("inp-tech-potions");
   if (potInp) {
     potInp.addEventListener("input", (e) => {
@@ -1197,8 +1338,8 @@ window.addEventListener("DOMContentLoaded", () => {
   if (btnApplyJson) btnApplyJson.addEventListener("click", applyTechJsonImport);
 
   window.addEventListener("resize", () => {
-    const modal = document.getElementById("tech-tree-modal");
-    if (modal && !modal.classList.contains("hidden")) {
+    const page = document.getElementById("tech-tree-page");
+    if (page && !page.classList.contains("hidden")) {
       drawTechTreeSvgEdges(activeTechTab, ensurePlayerTechState(), activeTechPlan);
     }
   });

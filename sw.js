@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fm-opti-v13';
+const CACHE_NAME = 'fm-opti-v14';
 const ASSETS = [
   './',
   './index.html',

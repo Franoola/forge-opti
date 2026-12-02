@@ -14,12 +14,11 @@
 <body>
 
   <!-- Top Sticky Navigation & Header -->
-  <header class="app-header">
+  <header id="app-header" class="app-header">
     <div class="header-container">
       <div class="header-top">
         <div class="app-title">⚡ FM OPTIMIZER</div>
         <div class="header-actions">
-          <button id="btn-open-tech-tree" class="btn-header btn-tech" title="Player Tech Tree Optimizer">🌳 TECH TREE</button>
           <button id="btn-import-export" class="btn-header" title="Import or Export JSON">💾 JSON</button>
           <button id="btn-open-info" class="btn-header btn-info" title="System Manual">ℹ️ INFO</button>
           <button id="btn-open-notes" class="btn-header btn-notes" title="Updates &amp; Patch Notes">📜 UPDATES</button>
@@ -39,7 +38,7 @@
   </header>
 
   <!-- Main Container -->
-  <main class="main-container">
+  <main id="main-optimizer-view" class="main-container">
     <div class="app-layout">
       
       <!-- LEFT COLUMN: Gear Slots + Mount & Pets + Config -->
@@ -69,6 +68,7 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btn-open-advisor" class="btn-advisor">🧭 BUILD ADVISOR</button>
               <button id="btn-open-storage" class="btn-purple">⚡ STORAGE OPTIMIZER</button>
+              <button id="btn-open-tech-tree" class="btn-tech">🌳 TECH TREE</button>
             </div>
           </div>
           <div class="slots-grid">
@@ -199,7 +199,7 @@
     </div>
   </main>
 
-  <footer class="app-footer">made by steezy3242</footer>
+  <footer id="app-footer" class="app-footer">made by steezy3242</footer>
 
   <!-- ================= MODALS ================= -->
 
@@ -330,16 +330,38 @@
     </div>
   </div>
 
-  <!-- 2C. Player Tech Tree Optimizer Modal -->
-  <div id="tech-tree-modal" class="modal-overlay hidden">
-    <div class="modal-box tech-modal-box">
-      <div class="modal-header">
-        <div class="modal-title">🌳 Player Tech Tree Optimizer (F2P)</div>
-        <button class="btn-close btn-close-modal">✕</button>
+  <!-- 2C. Full-Page Player Tech Tree Optimizer Subpage (Tiers 1-5, F2P) -->
+  <section id="tech-tree-page" class="tech-page hidden">
+    <!-- Sticky Top Header & Branch Switcher -->
+    <header class="tech-page-topbar">
+      <div class="tech-topbar-inner">
+        <div class="tech-topbar-row">
+          <button id="btn-tech-back" class="btn-secondary tech-back-btn">← Back</button>
+          <div class="tech-page-title">🌳 Tech Tree Optimizer <span class="tech-tier-cap-badge">T1–T5 • F2P</span></div>
+          <div class="tech-tools-group">
+            <button id="btn-tech-json" class="btn-sm btn-edit">💾 Tree JSON</button>
+            <button id="btn-tech-reset" class="btn-sm btn-del">Reset All</button>
+          </div>
+        </div>
+        <div class="tech-tabs-group">
+          <button id="btn-tech-tab-forge" class="tech-tab-btn active">🔨 Forge <span class="tech-tab-pct">0.0%</span></button>
+          <button id="btn-tech-tab-power" class="tech-tab-btn">⚔️ Power <span class="tech-tab-pct">0.0%</span></button>
+          <button id="btn-tech-tab-skills" class="tech-tab-btn">🐾 Skills, Pets &amp; Tech <span class="tech-tab-pct">0.0%</span></button>
+        </div>
       </div>
-      <div class="modal-body tech-modal-body">
+    </header>
 
-        <!-- Goal & Constraints Bar -->
+    <div class="tech-page-shell">
+      <!-- Collapsible JSON Import/Export -->
+      <div id="tech-json-panel" class="tech-json-panel hidden">
+        <textarea id="tech-json-area" rows="4" placeholder="Paste Tech Tree JSON ({ forge: [...], power: [...], skills: [...] })..."></textarea>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+          <button id="btn-tech-apply-json" class="btn-primary" style="padding:6px 12px; font-size:0.8rem;">Import Tree</button>
+        </div>
+      </div>
+
+      <!-- Compact Optimizer Controls, Live Bonus Summary & Optimal Green Queue -->
+      <div class="tech-controls-shell">
         <div class="tech-config-grid">
           <div class="field-group">
             <label for="select-tech-goal">Focus Goal</label>
@@ -354,66 +376,44 @@
             <label for="select-tech-bottleneck">Current Bottleneck</label>
             <select id="select-tech-bottleneck">
               <option value="balanced">⚖️ Balanced (Potions + Time)</option>
-              <option value="potions">🧪 Need Tech Potions</option>
+              <option value="potions">🩸 Need Tech Potions</option>
               <option value="time">⏱️ Wait Time Only</option>
             </select>
           </div>
           <div class="field-group">
-            <label for="select-tech-stage">Account Stage</label>
-            <select id="select-tech-stage">
-              <option value="pre_asc3">Pre-Asc3 (Up to Mythic)</option>
-              <option value="asc3_plus">Asc3+ (Heroic–Eternal)</option>
-            </select>
-          </div>
-          <div class="field-group">
-            <label for="inp-tech-potions">My Tech Potions</label>
+            <label for="inp-tech-potions" style="display:flex; align-items:center; gap:5px;">
+              <svg class="tech-potion-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9.5" y="2" width="5" height="3" rx="1" fill="#b97a49" stroke="#111" stroke-width="1.2"/><rect x="8" y="4.5" width="8" height="2.4" rx="1" fill="#bdc3c7" stroke="#111" stroke-width="1.1"/><path d="M9.5 7 L6 12.2 A6.8 6.8 0 1 0 18 12.2 L14.5 7 Z" fill="#2c3340" stroke="#111" stroke-width="1.4"/><path d="M6.7 13.3 A5.8 5.8 0 1 0 17.3 13.3 Z" fill="#e74c3c"/><circle cx="9.8" cy="14.5" r="1.4" fill="#ff8a80" opacity="0.85"/></svg>
+              My Tech Potions
+            </label>
             <input type="number" id="inp-tech-potions" min="0" placeholder="Optional">
           </div>
         </div>
 
-        <!-- Live Modifiers Summary -->
         <div id="tech-live-summary" class="tech-live-summary"></div>
 
-        <!-- Pinned Optimal Next Moves Queue -->
         <div class="tech-queue-wrapper">
           <div class="tech-queue-header">
             <span>🟢 OPTIMAL GREEN PATH (CLICK STEP TO JUMP)</span>
-            <span style="font-size:0.7rem; color:#95a5a6;">Rule: ALL parent nodes ≥ 1/5 • Zero Gems assumed</span>
+            <span style="font-size:0.7rem; color:#95a5a6;">Rule: ALL parent nodes &ge; 1/5 • Zero Gems assumed</span>
           </div>
           <div id="tech-next-queue" class="tech-next-queue"></div>
         </div>
-
-        <!-- Branch Tabs + Utilities -->
-        <div class="tech-tabs-bar">
-          <div class="tech-tabs-group">
-            <button id="btn-tech-tab-forge" class="tech-tab-btn active">🔨 Forge</button>
-            <button id="btn-tech-tab-power" class="tech-tab-btn">⚔️ Power</button>
-            <button id="btn-tech-tab-skills" class="tech-tab-btn">🐾 Skills &amp; Pets</button>
-          </div>
-          <div class="tech-tools-group">
-            <button id="btn-tech-json" class="btn-sm btn-edit">💾 Tree JSON</button>
-            <button id="btn-tech-reset" class="btn-sm btn-del">Reset All</button>
-          </div>
-        </div>
-
-        <!-- Collapsible JSON Import/Export -->
-        <div id="tech-json-panel" class="tech-json-panel hidden">
-          <textarea id="tech-json-area" rows="4" placeholder="Paste Tech Tree JSON ({ forge: [...], power: [...], skills: [...] })..."></textarea>
-          <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
-            <button id="btn-tech-apply-json" class="btn-primary" style="padding:6px 12px; font-size:0.8rem;">Import Tree</button>
-          </div>
-        </div>
-
-        <!-- Interactive Layered Tree with SVG Edges -->
-        <div id="tech-tree-canvas" class="tech-tree-canvas"></div>
-
       </div>
-      <div class="modal-footer">
-        <span style="font-size:0.75rem; color:#95a5a6; margin-right:auto;">Click node/+ to level up (auto-unlocks parents to 1/5).</span>
-        <button class="btn-secondary btn-close-modal">Close</button>
+
+      <!-- Large Scrolling Game-Style Vertical Tech Tree -->
+      <div class="tech-stage-legend">
+        <span>Click circle: <b>+1 lvl</b> (auto-unlocks parents)</span>
+        <span>Right-click or <b>−1</b> below: step down</span>
+        <span class="leg-item"><i class="leg-dot dot-active"></i>1–4/5</span>
+        <span class="leg-item"><i class="leg-dot dot-max"></i>Max</span>
+        <span class="leg-item"><i class="leg-dot dot-path"></i>Recommended</span>
       </div>
+      <div id="tech-tree-canvas" class="tech-tree-canvas"></div>
     </div>
-  </div>
+
+    <!-- Sticky Bottom Selected Node Inspector -->
+    <div id="tech-node-inspector" class="tech-node-inspector"></div>
+  </section>
 
   <!-- 3. Add/Edit Storage Item Modal -->
   <div id="storage-item-modal" class="modal-overlay hidden">
@@ -534,12 +534,12 @@
             <li>Evaluates pet substat synergy, unused/wasted rolls, fairy synergy (Lora / Mira / Tira), and lists the exact missing substats you need to forge.</li>
           </ul>
 
-          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">5. Player Tech Tree Optimizer (F2P)</h5>
+          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">5. Player Tech Tree Optimizer (T1–T5, F2P)</h5>
           <ul style="padding-left: 20px; margin-top: 4px;">
-            <li>Click <b>🌳 TECH TREE</b> in the top navigation bar to manage all <b>271 Player Tech nodes</b> across <b>Forge</b> (57), <b>Power</b> (111), and <b>Skills &amp; Pets</b> (103) from Tier 1 to Tier 6.</li>
-            <li><b>Prerequisite Rules:</b> Nodes with multiple parent branches require <b>ALL parents &ge; 1/5</b> before they can be upgraded (e.g. both <code>Pet Bonus Damage</code> and <code>Pet Bonus Health</code> before <code>Skill Summon Cost</code>). Clicking a locked node or <code>+</code> automatically levels missing prerequisites to <code>1/5</code>; dropping a parent back to <code>0</code> cascades dependent nodes to <code>0</code>.</li>
-            <li><b>Quick Controls &amp; JSON:</b> Use Tier buttons (<code>All 0</code>, <code>All 1/5</code>, <code>Max T#</code>) to quickly mirror your in-game tree, or click <b>💾 Tree JSON</b> to export or paste a saved tree configuration.</li>
-            <li><b>Green Path ROI Planner:</b> Choose your <b>Focus Goal</b> (<code>Pet Asc</code>, <code>Mount Asc</code>, <code>Forge Asc</code>, or <code>Combat Power</code> linked directly to your equipped build &amp; Fairy), <b>Current Bottleneck</b> (<code>Balanced</code>, <code>Need Tech Potions</code>, or <code>Wait Time Only</code>), <b>Account Stage</b> (<code>Pre-Asc3</code> vs <code>Asc3+</code>), and optional <b>My Tech Potions</b>. Assumes <b>zero Gem spending</b>. Click any card in the pinned green queue to apply that upgrade step immediately.</li>
+            <li>Click <b>🌳 TECH TREE</b> next to <b>🧭 BUILD ADVISOR</b> and <b>⚡ STORAGE OPTIMIZER</b> to open the full-page Tech Tree workspace covering <b>235 Player Tech nodes</b> across <b>Forge</b> (50), <b>Power</b> (100), and <b>Skills, Pets &amp; Tech</b> (85) from Tier 1 to Tier 5.</li>
+            <li><b>Controls &amp; Node Inspector:</b> Left-click any node circle to add <code>+1</code> level (automatically unlocking missing prerequisites to <code>1/5</code>), or right-click to step down <code>−1</code>. Use the bottom Inspector bar for exact <code>−1</code>, <code>+1</code>, <code>1/5</code>, or <code>Max</code> controls along with Red Tech Potion cost and research time, or use per-tier quick-fill pills (<code>0</code>, <code>1/5</code>, <code>Max</code>) and <b>💾 Tree JSON</b>.</li>
+            <li><b>Prerequisite Rules:</b> Multi-parent nodes require <b>ALL parent branches &ge; 1/5</b> before unlocking. Dropping a parent to <code>0</code> cascades dependent children back to <code>0</code>. Maxed nodes display a <b>red border</b> (<code>Max</code>), while upgrades in progress appear warm bronze (<code>1/5–4/5</code>).</li>
+            <li><b>Green Path ROI Planner:</b> Choose your <b>Focus Goal</b> (<code>Pet Asc</code>, <code>Mount Asc</code>, <code>Forge Asc</code>, or <code>Combat Power</code> linked directly to your equipped build &amp; Fairy), <b>Current Bottleneck</b> (<code>Balanced</code>, <code>Need Tech Potions</code>, or <code>Wait Time Only</code>), and optional <b>My Tech Potions</b>. Assumes <b>zero Gem spending</b> and highlights optimal moves cleanly in green across nodes, orthogonal pipes, and the top queue.</li>
           </ul>
         </div>
 
@@ -601,10 +601,10 @@
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
         <h4 style="color:#2ecc71;">Player Tech Tree Optimizer Update:</h4>
         <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
-          <li><b>🌳 Interactive Layered Tech Tree (271 Nodes, T1–T6):</b> Added full visual DAG simulation for Forge (57), Power (111), and Skills &amp; Pets (103) with SVG parent-child connectors, <code>+</code>/<code>−</code> controls, strict multi-parent unlock enforcement (<code>ALL parents &ge; 1/5</code>), cascade reset when dropping a parent, Tier quick-fill buttons, and Tree JSON backup/restore.</li>
-          <li><b>🟢 Green Path F2P Optimizer (Zero Gems):</b> Computes the optimal cross-branch upgrade order for <b>Pet Asc</b>, <b>Mount Asc</b>, <b>Forge Asc</b>, or <b>Combat Power</b>, with <b>Balanced / Need Tech Potions / Wait Time Only</b> bottleneck filters, <b>Pre-Asc3 / Asc3+</b> stage switch, and <b>My Tech Potions</b> affordability tracking.</li>
+          <li><b>🌳 Full-Page Vertical Tech Tree (Tiers 1–5, 235 Nodes):</b> Redesigned as a spacious full-page workspace launched from beside <b>🧭 BUILD ADVISOR</b> and <b>⚡ STORAGE OPTIMIZER</b>, featuring top branch switching (<b>Forge</b> 50, <b>Power</b> 100, <b>Skills, Pets &amp; Tech</b> 85), custom icon badges, orthogonal pipe connectors, red-bordered <code>Max</code> nodes, red Tech Potion icons, and a sticky bottom Node Inspector bar.</li>
+          <li><b>🟢 Green Path F2P Optimizer (Zero Gems):</b> Computes optimal cross-branch upgrade paths for <b>Pet Asc</b>, <b>Mount Asc</b>, <b>Forge Asc</b>, or <b>Combat Power</b>, strictly enforcing <code>ALL parents &ge; 1/5</code> with Tier quick-fill (<code>0</code>, <code>1/5</code>, <code>Max</code>) and Tree JSON backup/restore.</li>
           <li><b>⚔️ Melee DMG Cap Fix:</b> Updated the per-roll <b>Melee DMG</b> cap to <b>50%</b> across Slot Saturation, item calibration, and optimizer scoring.</li>
-          <li><b>🌐 English Standardization &amp; Manual Refresh:</b> Renamed legacy Polish build labels to English (<code>Melee Flex Hybrid (Max DPS)</code> with automatic save migration), updated System Manual &amp; Updates, and added subtle footer attribution.</li>
+          <li><b>🌐 English Standardization &amp; Footer:</b> Unified all build names (<code>Melee Flex Hybrid (Max DPS)</code> with automatic migration), updated Info &amp; Updates, and added subtle footer attribution.</li>
         </ul>
         <h4 style="color:#f1c40f;">Attack Speed Breakpoints Update:</h4>
         <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
