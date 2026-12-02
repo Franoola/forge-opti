@@ -69,6 +69,7 @@
               <button id="btn-open-advisor" class="btn-advisor">🧭 BUILD ADVISOR</button>
               <button id="btn-open-storage" class="btn-purple">⚡ STORAGE OPTIMIZER</button>
               <button id="btn-open-tech-tree" class="btn-tech">🌳 TECH TREE</button>
+              <button id="btn-open-ascension" class="btn-ascension">🌟 ASCENSION</button>
             </div>
           </div>
           <div class="slots-grid">
@@ -415,6 +416,108 @@
     <div id="tech-node-inspector" class="tech-node-inspector"></div>
   </section>
 
+  <!-- 2D. Ascension Prep Calculator Modal -->
+  <div id="ascension-modal" class="modal-overlay hidden">
+    <div class="modal-box asc-modal-box">
+      <div class="modal-header">
+        <div class="modal-title">🌟 Ascension Prep Calculator (Mounts, Pets &amp; Forge)</div>
+        <button class="btn-close btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body asc-modal-body">
+
+        <div class="asc-intro-banner">
+          <span>Resets on Ascension: <b>Forge Items, Mounts, Eggs &amp; Hatched Pets</b>.</span>
+          <span>Kept permanently: <b>Clock Winders, Eggshells, Coins, Hammers &amp; Tech Tree</b>.</span>
+        </div>
+
+        <div class="asc-top-bar">
+          <div class="asc-tech-wrap">
+            <div class="asc-tech-lbl">Active Player Tech Bonuses:</div>
+            <div id="asc-tech-banner" class="asc-tech-chips"></div>
+          </div>
+          <div class="asc-top-actions">
+            <div class="field-group" style="min-width:190px;">
+              <label for="select-asc-calc-mode">Discount Formula</label>
+              <select id="select-asc-calc-mode">
+                <option value="subtract">Quick Subtract (−Cost% −Free%)</option>
+                <option value="exact">Exact Pull Ratio (÷(1+Free%))</option>
+              </select>
+            </div>
+            <button id="btn-asc-open-tech" class="btn-tech" style="align-self:flex-end; white-space:nowrap;">🌳 Edit Tech</button>
+          </div>
+        </div>
+
+        <div class="asc-cards-grid">
+          <!-- Panel 1: Mounts -->
+          <div class="asc-card asc-card-mount">
+            <div class="asc-card-head">
+              <span>🐎 MOUNTS</span>
+              <span class="asc-card-sub">Clock Winders</span>
+            </div>
+            <div class="field-group">
+              <label for="select-asc-mount-target">Skip to Rarity (20% Threshold)</label>
+              <select id="select-asc-mount-target"></select>
+            </div>
+            <div class="field-group">
+              <label for="inp-asc-winders">My Clock Winders (e.g. 25k, 40000)</label>
+              <input type="text" id="inp-asc-winders" placeholder="0">
+            </div>
+            <div id="asc-mount-result" class="asc-result-box"></div>
+          </div>
+
+          <!-- Panel 2: Pets / Eggs -->
+          <div class="asc-card asc-card-pet">
+            <div class="asc-card-head">
+              <span>🥚 PETS / EGGS</span>
+              <span class="asc-card-sub">Eggshells</span>
+            </div>
+            <div class="field-group">
+              <label for="select-asc-pet-target">Skip to Rarity (20% Threshold)</label>
+              <select id="select-asc-pet-target"></select>
+            </div>
+            <div class="field-group">
+              <label for="inp-asc-eggshells">My Eggshells (e.g. 75k, 100000)</label>
+              <input type="text" id="inp-asc-eggshells" placeholder="0">
+            </div>
+            <div id="asc-pet-result" class="asc-result-box"></div>
+          </div>
+
+          <!-- Panel 3: Forge -->
+          <div class="asc-card asc-card-forge">
+            <div class="asc-card-head">
+              <span>🔨 FORGE</span>
+              <span class="asc-card-sub">Coins, Time &amp; Hammers</span>
+            </div>
+            <div class="field-group">
+              <label for="select-asc-forge-target">Target Forge Level / Era (Lv. 2–35)</label>
+              <select id="select-asc-forge-target"></select>
+            </div>
+            <div class="asc-forge-inputs-2">
+              <div class="field-group">
+                <label for="inp-asc-coins">My Coins (e.g. 35m)</label>
+                <input type="text" id="inp-asc-coins" placeholder="0">
+              </div>
+              <div class="field-group">
+                <label for="inp-asc-hammers">My Hammers (e.g. 50k)</label>
+                <input type="text" id="inp-asc-hammers" placeholder="0">
+              </div>
+            </div>
+            <label class="asc-chk-row">
+              <input type="checkbox" id="chk-asc-forge-fee" checked>
+              Include <b>3,000,000 Coins</b> Ascension activation cost
+            </label>
+            <div id="asc-forge-result" class="asc-result-box"></div>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <span style="font-size:0.74rem; color:#95a5a6; margin-right:auto;">Supports k / m suffixes (e.g. 42.5k, 35m).</span>
+        <button class="btn-secondary btn-close-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 3. Add/Edit Storage Item Modal -->
   <div id="storage-item-modal" class="modal-overlay hidden">
     <div class="modal-box">
@@ -541,6 +644,13 @@
             <li><b>Prerequisite Rules:</b> Multi-parent nodes require <b>ALL parent branches &ge; 1/5</b> before unlocking. Dropping a parent to <code>0</code> cascades dependent children back to <code>0</code>. Maxed nodes display a <b>red border</b> (<code>Max</code>), while upgrades in progress appear warm bronze (<code>1/5–4/5</code>).</li>
             <li><b>Green Path ROI Planner:</b> Choose your <b>Focus Goal</b> (<code>Pet Asc</code>, <code>Mount Asc</code>, <code>Forge Asc</code>, or <code>Combat Power</code> linked directly to your equipped build &amp; Fairy), <b>Current Bottleneck</b> (<code>Balanced</code>, <code>Need Tech Potions</code>, or <code>Wait Time Only</code>), and optional <b>My Tech Potions</b>. Assumes <b>zero Gem spending</b> and highlights optimal moves cleanly in green across nodes, orthogonal pipes, and the top queue.</li>
           </ul>
+
+          <h5 style="color:#f39c12; margin-top: 10px; font-size: 0.88rem;">6. Ascension Prep Calculator (Mounts, Pets &amp; Forge)</h5>
+          <ul style="padding-left: 20px; margin-top: 4px;">
+            <li>Click <b>🌟 ASCENSION</b> beside the optimizer tools to plan how many <b>Clock Winders</b>, <b>Eggshells</b>, <b>Coins</b>, and <b>Hammers</b> to save before ascending.</li>
+            <li><b>What Carries Over:</b> Coins, Hammers, Clock Winders, Eggshells, and your Player Tech Tree stay intact; only Forge items, Mounts, Eggs, and Hatched Pets reset to Lv. 1.</li>
+            <li><b>Target Rarity Milestones (20% Chance):</b> Pick Rare, Epic, Legendary, Ultimate, Mythic (or Max Lv. 100) for Mounts and Pets, plus target Forge Level 2–35 (with optional 3M Coins Ascension fee). Discounts are read directly from your Player Tech Tree, and Forge estimates Coins returned per Hammer from item selling &amp; Free Forge Chance.</li>
+          </ul>
         </div>
 
         <!-- SECTION: GAME MECHANICS & FORMULAS -->
@@ -599,6 +709,11 @@
         <button class="btn-close btn-close-modal">✕</button>
       </div>
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
+        <h4 style="color:#f39c12;">Ascension Prep Calculator Update:</h4>
+        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
+          <li><b>🌟 Added Ascension Calculator (Mounts, Pets &amp; Forge):</b> Launch via <b>🌟 ASCENSION</b> beside Build Advisor, Storage Optimizer, and Tech Tree to compute exact <b>Clock Winders</b>, <b>Eggshells</b>, <b>Coins</b>, Upgrade Time, and Hammer Gold yield needed to skip cleanly to any Rarity (20% threshold) or Forge Era right after ascending.</li>
+          <li><b>🌳 Live Player Tech Tree Integration:</b> Automatically applies your <code>MountSummonCost</code>, <code>ExtraMountChance</code>, <code>ExtraEggChance</code>, <code>ForgeUpgradeCost</code>, <code>ForgeTimerSpeed</code>, <code>EquipmentSellPrice</code>, and <code>FreeForgeChance</code> bonuses, plus live surplus/deficit tracking against your saved resources.</li>
+        </ul>
         <h4 style="color:#2ecc71;">Player Tech Tree Optimizer Update:</h4>
         <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
           <li><b>🌳 Full-Page Vertical Tech Tree (Tiers 1–5, 235 Nodes):</b> Redesigned as a spacious full-page workspace launched from beside <b>🧭 BUILD ADVISOR</b> and <b>⚡ STORAGE OPTIMIZER</b>, featuring top branch switching (<b>Forge</b> 50, <b>Power</b> 100, <b>Skills, Pets &amp; Tech</b> 85), custom icon badges, orthogonal pipe connectors, red-bordered <code>Max</code> nodes, red Tech Potion icons, and a sticky bottom Node Inspector bar.</li>
@@ -631,5 +746,6 @@
 
   <script src="app.js"></script>
   <script src="tech_tree.js"></script>
+  <script src="ascension.js"></script>
 </body>
 </html>

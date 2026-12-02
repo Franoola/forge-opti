@@ -744,6 +744,7 @@ function loadState() {
         appState.mount_storage = Array.isArray(data.mount_storage) ? data.mount_storage : [];
         appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
         appState.player_tech_tree = (data.player_tech_tree && typeof data.player_tech_tree === 'object') ? data.player_tech_tree : null;
+        appState.ascension_calc = (data.ascension_calc && typeof data.ascension_calc === 'object') ? data.ascension_calc : null;
 
         if (version < 2) {
           appState.items = appState.items.map(migrateLegacyItemString);
@@ -2438,6 +2439,9 @@ function handleJsonImport() {
     appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
     if (data.player_tech_tree && typeof data.player_tech_tree === 'object') {
       appState.player_tech_tree = data.player_tech_tree;
+    }
+    if (data.ascension_calc && typeof data.ascension_calc === 'object') {
+      appState.ascension_calc = data.ascension_calc;
     }
 
     if (version < 2) {
