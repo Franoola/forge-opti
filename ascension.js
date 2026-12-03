@@ -144,8 +144,7 @@ function getDefaultAscensionCalcState() {
     haveEggshells: 0,
     haveCoins: 0,
     haveHammers: 0,
-    includeAscFee: true,
-    calcMode: "subtract" // "subtract" (User formula: raw - cost%*raw - free%*raw) | "exact"
+    includeAscFee: true
   };
 }
 
@@ -162,7 +161,7 @@ function ensureAscensionCalcState() {
   ac.haveCoins = Math.max(0, Number(ac.haveCoins) || 0);
   ac.haveHammers = Math.max(0, Number(ac.haveHammers) || 0);
   if (typeof ac.includeAscFee !== "boolean") ac.includeAscFee = true;
-  if (!["subtract", "exact"].includes(ac.calcMode)) ac.calcMode = "subtract";
+  if ("calcMode" in ac) delete ac.calcMode;
   return ac;
 }
 
@@ -175,9 +174,9 @@ function getCumulativeSummonsRange(reqArr, fromLv, toLv) {
 }
 
 /**
- * Computes Mount & Pet Ascension prep resource requirements using live Player Tech Tree bonuses.
+ * Computes Mount & Pet Ascension prep resource requirements using live Player Tech Tree bonuses (exact expected pull ratio).
  */
-function calculateSummonPrep(kind, targetKey, techMods, calcMode, haveCurrency) {
+function calculateSummonPrep(kind, targetKey, techMods, haveCurrency) {
   const isMount = kind === "mount";
   const milestone = ASCENSION_MILESTONE_RARITIES.find(r => r.key === targetKey) || ASCENSION_MILESTONE_RARITIES[4];
   const targetLv = isMount ? milestone.mountLv : milestone.eggLv;
@@ -190,15 +189,13 @@ function calculateSummonPrep(kind, targetKey, techMods, calcMode, haveCurrency) 
   const costDecPct = isMount ? (techMods.MountSummonCost || 0) : 0;
   const freePct = isMount ? (techMods.ExtraMountChance || 0) : (techMods.ExtraEggChance || 0);
 
-  const costSavings = rawCost * (costDecPct / 100.0);
-  const freeSavings = rawCost * (freePct / 100.0);
-
-  const subtractTotal = Math.max(0, Math.round(rawCost - costSavings - freeSavings));
   const exactPaidSummons = Math.ceil(summonsNeeded / (1.0 + freePct / 100.0));
-  const exactTotal = Math.round(exactPaidSummons * baseUnitCost * (1.0 - costDecPct / 100.0));
-
-  const primaryNeeded = calcMode === "exact" ? exactTotal : subtractTotal;
-  const altNeeded = calcMode === "exact" ? subtractTotal : exactTotal;
+  const freeSummonsSaved = Math.max(0, summonsNeeded - exactPaidSummons);
+  const freeSavings = freeSummonsSaved * baseUnitCost;
+  const subtotalAfterFree = exactPaidSummons * baseUnitCost;
+  const primaryNeeded = Math.max(0, Math.round(subtotalAfterFree * (1.0 - costDecPct / 100.0)));
+  const costSavings = Math.max(0, subtotalAfterFree - primaryNeeded);
+  const effectiveUnitCost = baseUnitCost * (1.0 - costDecPct / 100.0);
   const delta = haveCurrency - primaryNeeded;
 
   const drops = (isMount ? MOUNT_DROP_SNAPSHOTS : EGG_DROP_SNAPSHOTS)[targetLv] || { Common: 100.0 };
@@ -210,10 +207,11 @@ function calculateSummonPrep(kind, targetKey, techMods, calcMode, haveCurrency) 
     rawCost,
     costDecPct,
     freePct,
-    costSavings: Math.round(costSavings),
-    freeSavings: Math.round(freeSavings),
+    freeSummonsSaved,
+    costSavings,
+    freeSavings,
+    effectiveUnitCost,
     primaryNeeded,
-    altNeeded,
     exactPaidSummons,
     delta,
     drops
@@ -374,7 +372,6 @@ function syncAscensionControls() {
   const hc = document.getElementById("inp-asc-coins");
   const hh = document.getElementById("inp-asc-hammers");
   const feeChk = document.getElementById("chk-asc-forge-fee");
-  const modeSel = document.getElementById("select-asc-calc-mode");
 
   const fmtInp = (v) => {
     if (!v || v <= 0) return "";
@@ -387,7 +384,6 @@ function syncAscensionControls() {
   if (hc) hc.value = fmtInp(ac.haveCoins);
   if (hh) hh.value = fmtInp(ac.haveHammers);
   if (feeChk) feeChk.checked = ac.includeAscFee;
-  if (modeSel) modeSel.value = ac.calcMode;
 }
 
 function refreshAscensionUI() {
@@ -395,8 +391,8 @@ function refreshAscensionUI() {
   const techSt = typeof ensurePlayerTechState === "function" ? ensurePlayerTechState() : null;
   const techMods = (techSt && typeof computeTechModifiers === "function") ? computeTechModifiers(techSt) : {};
 
-  const mountRes = calculateSummonPrep("mount", ac.mountTargetKey, techMods, ac.calcMode, ac.haveWinders);
-  const petRes = calculateSummonPrep("pet", ac.petTargetKey, techMods, ac.calcMode, ac.haveEggshells);
+  const mountRes = calculateSummonPrep("mount", ac.mountTargetKey, techMods, ac.haveWinders);
+  const petRes = calculateSummonPrep("pet", ac.petTargetKey, techMods, ac.haveEggshells);
   const forgeRes = calculateForgePrep(ac.forgeTargetLv, techMods, ac.includeAscFee, ac.haveCoins, ac.haveHammers);
 
   // Tech Modifiers Banner
@@ -419,9 +415,8 @@ function refreshAscensionUI() {
       ? `<div class="asc-status is-ready">✅ READY TO ASCEND (+${mountRes.delta.toLocaleString("en-US")} surplus)</div>`
       : `<div class="asc-status is-missing">🔴 Farm <b>${Math.abs(mountRes.delta).toLocaleString("en-US")}</b> more Clock Winders</div>`;
 
-    const altLabel = ac.calcMode === "subtract"
-      ? `In-game pull expectation (÷ ${(1 + mountRes.freePct / 100).toFixed(2)}): <b>${mountRes.altNeeded.toLocaleString("en-US")}</b>`
-      : `Simple % subtraction: <b>${mountRes.altNeeded.toLocaleString("en-US")}</b>`;
+    const unitCostStr = Number(mountRes.effectiveUnitCost.toFixed(2));
+    const formulaNote = `Paid pulls: <b>${mountRes.exactPaidSummons.toLocaleString("en-US")}</b> (÷ ${(1 + mountRes.freePct / 100).toFixed(2)}) × <b>${unitCostStr}</b> CW/pull`;
 
     mountOut.innerHTML = `
       <div class="asc-main-num">${mountRes.primaryNeeded.toLocaleString("en-US")} <span class="asc-unit">Clock Winders</span></div>
@@ -429,10 +424,10 @@ function refreshAscensionUI() {
       <div class="asc-breakdown">
         <div><span>Target Level:</span><b>Lv. 1 ➔ Lv. ${mountRes.targetLv} (${mountRes.summonsNeeded.toLocaleString("en-US")} pulls)</b></div>
         <div><span>Base Cost (50 × pulls):</span><b>${mountRes.rawCost.toLocaleString("en-US")}</b></div>
-        <div><span>Summon Cost (−${mountRes.costDecPct}%):</span><b style="color:#2ecc71;">−${mountRes.costSavings.toLocaleString("en-US")}</b></div>
-        <div><span>Free Extra Mount (−${mountRes.freePct}%):</span><b style="color:#2ecc71;">−${mountRes.freeSavings.toLocaleString("en-US")}</b></div>
+        <div><span>Extra Mount (+${mountRes.freePct}%, −${mountRes.freeSummonsSaved.toLocaleString("en-US")} pulls):</span><b style="color:#2ecc71;">−${mountRes.freeSavings.toLocaleString("en-US")}</b></div>
+        <div><span>Summon Cost (−${mountRes.costDecPct}% on paid pulls):</span><b style="color:#2ecc71;">−${mountRes.costSavings.toLocaleString("en-US")}</b></div>
       </div>
-      <div class="asc-alt-note">${altLabel}</div>
+      <div class="asc-alt-note">${formulaNote}</div>
       <div class="asc-drops-box">
         <div class="asc-drops-title">Drop Chances at Lv. ${mountRes.targetLv}:</div>
         <div class="asc-drops-list">${renderDropChipsHtml(mountRes.drops)}</div>
@@ -448,9 +443,7 @@ function refreshAscensionUI() {
       ? `<div class="asc-status is-ready">✅ READY TO ASCEND (+${petRes.delta.toLocaleString("en-US")} surplus)</div>`
       : `<div class="asc-status is-missing">🔴 Farm <b>${Math.abs(petRes.delta).toLocaleString("en-US")}</b> more Eggshells</div>`;
 
-    const altLabel = ac.calcMode === "subtract"
-      ? `In-game pull expectation (÷ ${(1 + petRes.freePct / 100).toFixed(2)}): <b>${petRes.altNeeded.toLocaleString("en-US")}</b>`
-      : `Simple % subtraction: <b>${petRes.altNeeded.toLocaleString("en-US")}</b>`;
+    const formulaNote = `Paid pulls: <b>${petRes.exactPaidSummons.toLocaleString("en-US")}</b> (÷ ${(1 + petRes.freePct / 100).toFixed(2)}) × <b>100</b> Eggshells/pull`;
 
     petOut.innerHTML = `
       <div class="asc-main-num" style="color:#7ed6df;">${petRes.primaryNeeded.toLocaleString("en-US")} <span class="asc-unit">Eggshells</span></div>
@@ -458,9 +451,9 @@ function refreshAscensionUI() {
       <div class="asc-breakdown">
         <div><span>Target Level:</span><b>Lv. 1 ➔ Lv. ${petRes.targetLv} (${petRes.summonsNeeded.toLocaleString("en-US")} pulls)</b></div>
         <div><span>Base Cost (100 × pulls):</span><b>${petRes.rawCost.toLocaleString("en-US")}</b></div>
-        <div><span>Free Extra Egg (−${petRes.freePct}%):</span><b style="color:#2ecc71;">−${petRes.freeSavings.toLocaleString("en-US")}</b></div>
+        <div><span>Extra Egg (+${petRes.freePct}%, −${petRes.freeSummonsSaved.toLocaleString("en-US")} pulls):</span><b style="color:#2ecc71;">−${petRes.freeSavings.toLocaleString("en-US")}</b></div>
       </div>
-      <div class="asc-alt-note">${altLabel}</div>
+      <div class="asc-alt-note">${formulaNote}</div>
       <div class="asc-drops-box">
         <div class="asc-drops-title">Drop Chances at Lv. ${petRes.targetLv}:</div>
         <div class="asc-drops-list">${renderDropChipsHtml(petRes.drops)}</div>
@@ -539,7 +532,6 @@ window.addEventListener("DOMContentLoaded", () => {
   bindSelect("select-asc-mount-target", "mountTargetKey");
   bindSelect("select-asc-pet-target", "petTargetKey");
   bindSelect("select-asc-forge-target", "forgeTargetLv", true);
-  bindSelect("select-asc-calc-mode", "calcMode");
 
   const feeChk = document.getElementById("chk-asc-forge-fee");
   if (feeChk) {

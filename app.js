@@ -39,7 +39,7 @@ const STAT_NAMES = {
 };
 
 const ITEM_CAPS = {
-  sd: 30.0, bc: 5.0, hr: 4.0, dmg: 15.0, rd: 15.0, scd: 7.0, hp: 15.0
+  md: 50.0, sd: 30.0, bc: 5.0, hr: 4.0, dmg: 15.0, rd: 15.0, scd: 7.0, hp: 15.0
 };
 
 const MAX_ROLLS = {
@@ -48,14 +48,14 @@ const MAX_ROLLS = {
 };
 
 const BENCHMARKS = {
-  "Lora Crit Nuke": 32.1,
-  "Ranged Flex (Mira/Lora)": 21.3,
-  "Melee Flex Hybrid (Max DPS)": 58.8,
-  "Melee Anti-Mira (Full MD)": 29.2,
-  "Melee Anti-Mira (MD + DC)": 32.0,
-  "Melee Tira Bruiser (MD + HP + DC)": 53.0,
-  "Post-Quantum Ranged (No Fairy)": 22.3,
-  "Post-Quantum Melee (No Fairy)": 52.0,
+  "Lora Crit Nuke": 16.3,
+  "Ranged Flex (Mira/Lora)": 12.4,
+  "Melee Flex Hybrid (Max DPS)": 22.1,
+  "Melee Anti-Mira (Full MD)": 12.5,
+  "Melee Anti-Mira (MD + DC)": 14.5,
+  "Melee Tira Bruiser (MD + HP + DC)": 25.7,
+  "Post-Quantum Ranged (No Fairy)": 12.2,
+  "Post-Quantum Melee (No Fairy)": 23.3,
   "Pre-Quantum Melee": 9.0
 };
 
@@ -229,20 +229,6 @@ function calculateSlotSaturationMatch(itemsArr, targetBuildName) {
   }
 
   return bestRes;
-}
-
-function getTargetBenchmark(targetBuild = (appState ? appState.target_build : "Ranged Flex (Mira/Lora)"), fairyType = (appState ? appState.fairy_type : "Lora"), fairyLvl = (appState ? appState.fairy_lvl : 20)) {
-  if (targetBuild === "Ranged Flex (Mira/Lora)" || targetBuild === "Post-Quantum Ranged (Fairy)") {
-    const baseMult = 14.78857;
-    if (fairyType === 'Lora') {
-      const effLvl = fairyLvl > 0 ? Math.min(Math.max(fairyLvl, 1), 20) : 20;
-      const boost = 30.0 + (effLvl - 1) * 10.0;
-      return baseMult * (1.0 + (boost / 500.0));
-    } else {
-      return baseMult;
-    }
-  }
-  return BENCHMARKS[targetBuild] || 22.3;
 }
 
 const BPS = [
@@ -659,7 +645,7 @@ function simulateDpsWithItem(slotIdx, testItem) {
   const curDps = curCore.totalDmg * curMultObj.dpsMult;
   const curHp = curCore.totalHp * (1.0 + (curCore.stats.hp / 100.0));
   const curHps = (curDps * (curCore.stats.ls / 100.0)) + (curHp * (curCore.stats.hr / 100.0));
-  const currentComboScore = calculateBuildScore(curDps, curHp, curHps);
+  const currentComboScore = calculateBuildScore(curDps, curHp, curHps, curMultObj.critReduction);
 
   let bestCombo = null;
   let bestScore = -1.0;
@@ -683,7 +669,7 @@ function simulateDpsWithItem(slotIdx, testItem) {
         const iterDps = iterCore.totalDmg * iterMult.dpsMult;
         const iterHp = iterCore.totalHp * (1.0 + (iterCore.stats.hp / 100.0));
         const iterHps = (iterDps * (iterCore.stats.ls / 100.0)) + (iterHp * (iterCore.stats.hr / 100.0));
-        const iterScore = calculateBuildScore(iterDps, iterHp, iterHps);
+        const iterScore = calculateBuildScore(iterDps, iterHp, iterHps, iterMult.critReduction);
 
         if (iterCore.stats.ls >= 30.0 && iterScore > bestScore) {
           bestScore = iterScore;
@@ -710,7 +696,10 @@ function simulateDpsWithItem(slotIdx, testItem) {
 
   let itemQuality = 0.0;
   if (testItem !== null) {
-    itemQuality = calculateEffectiveQuality(testItem, slotIdx === 5, oldCore.stats, newCore.stats, appState.fairy_lvl, oldCore.weaponType);
+    const baseWithoutSlot = [...tempBuild];
+    baseWithoutSlot[slotIdx] = "";
+    const baseCoreWithoutSlot = computeCoreStats(baseWithoutSlot);
+    itemQuality = calculateEffectiveQuality(testItem, slotIdx === 5, baseCoreWithoutSlot.stats, newCore.stats, appState.fairy_lvl, newCore.weaponType, appState.fairy_type);
   }
 
   const oldMatchObj = calculateSlotSaturationMatch(appState.items, appState.target_build);
@@ -1092,7 +1081,7 @@ function runMarginalSimulation() {
   let dpsColor = dpsDiff > 0 ? "#28a745" : (dpsDiff < 0 ? "#dc3545" : "#bdc3c7");
   let lsWarning = res.newLs < 30.0 ? `
     <div class="risk-warning-banner">
-      ⚠️ LIFESTEAL BELOW 30% TAKE AT OWN RISK (${res.newLs.toFixed(1)}%)
+      ⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${res.newLs.toFixed(1)}%)
     </div>` : "";
 
   let petReopt = "";
@@ -1363,7 +1352,7 @@ function runSimulationWithStorage() {
             <span class="verdict-badge risk">🔥 OPTION B: MAX DPS (GLASS CANNON)</span>
             <span class="verdict-diff" style="color:#e67e22;">+${riskAdvantage.toFixed(1)}% vs Safe</span>
           </div>
-          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% TAKE AT OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
+          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
             <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
             <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
@@ -1467,17 +1456,17 @@ function runSimulationWithStorage() {
       container.innerHTML = `
         <div class="sim-verdict-card verdict-risk">
           <div class="verdict-header">
-            <span class="verdict-badge risk">⚠️ VERDICT: TAKE AT OWN RISK (GLASS CANNON)</span>
+            <span class="verdict-badge risk">⚠️ VERDICT: TAKE AT YOUR OWN RISK (GLASS CANNON)</span>
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
-          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% TAKE AT OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
+          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
             <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (was ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
             <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
             <div><strong>Optimal Build Match:</strong> ${newMatchProg.toFixed(1)}%</div>
           </div>
           ${swapsHtml}
-          <button id="btn-apply-risk-only" class="btn-glass-cannon btn-apply-all">🔥 Equip Item & Apply Swaps (At Own Risk)</button>
+          <button id="btn-apply-risk-only" class="btn-glass-cannon btn-apply-all">🔥 Equip Item & Apply Swaps (At Your Own Risk)</button>
         </div>
       `;
       document.getElementById('btn-apply-risk-only').addEventListener('click', () => {
@@ -1497,7 +1486,7 @@ function runSimulationWithStorage() {
             <span class="verdict-badge reject">❌ VERDICT: DO NOT TAKE</span>
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
-          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% TAKE AT OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
+          <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
             <div><strong>Best Possible DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
             <div><strong>Reason:</strong> New item results in a weaker build (${dpsSign}${dpsDiff.toFixed(1)}% DPS) even when dropping Lifesteal below 30%.</div>
@@ -1767,7 +1756,7 @@ function runStorageOptimization() {
             <span class="verdict-badge risk">\uD83D\uDD25 OPTION B: MAX DPS (GLASS CANNON)</span>
             <span class="verdict-diff" style="color:#e67e22;">+${riskAdvantage.toFixed(1)}% vs Safe</span>
           </div>
-          <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% TAKE AT OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
+          <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
             <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
             <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
@@ -1857,10 +1846,10 @@ function runStorageOptimization() {
     resLbl.innerHTML = `
       <div class="sim-verdict-card verdict-risk">
         <div class="verdict-header">
-          <span class="verdict-badge risk">\u26A0\uFE0F NO COMBO REACHES 30% LS â€” BEST DPS LOADOUT</span>
+          <span class="verdict-badge risk">\u26A0\uFE0F NO COMBO REACHES 30% LS \u2014 BEST DPS LOADOUT</span>
           <span class="verdict-diff">${riskDpsSign}${riskDpsDiff.toFixed(1)}% DPS</span>
         </div>
-        <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% TAKE AT OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
+        <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
         <div class="verdict-stats">
           <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
           <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
