@@ -2043,10 +2043,13 @@ select:focus, input:focus, textarea:focus {
   text-align: center;
   font-size: 0.78rem;
   color: #8b949e;
-  opacity: 0.85;
   padding: 6px 16px 24px;
   letter-spacing: 0.3px;
   user-select: none;
+}
+
+.footer-credit {
+  opacity: 0.85;
 }
 
 /* Ascension Prep Calculator UI */
@@ -2315,4 +2318,357 @@ select:focus, input:focus, textarea:focus {
   border-radius: 4px;
   border: 1px solid;
   background: rgba(255, 255, 255, 0.03);
+}
+
+/* Hall of Fame Corner Button & Compact Modal */
+.btn-hof-corner {
+  position: fixed;
+  left: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 90;
+  background: rgba(24, 24, 32, 0.92);
+  color: #f1c40f;
+  border: 1px solid rgba(241, 196, 15, 0.45);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  transition: all 0.2s ease;
+}
+
+.btn-hof-corner:hover {
+  background: rgba(241, 196, 15, 0.16);
+  border-color: #f1c40f;
+  box-shadow: 0 0 14px rgba(241, 196, 15, 0.35);
+  transform: translateY(-1px);
+}
+
+.hof-modal-box {
+  max-width: 440px;
+}
+
+.hof-modal-body {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #ecf0f1;
+}
+
+.hof-intro {
+  color: #bdc3c7;
+  font-size: 0.82rem;
+}
+
+.hof-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hof-entry {
+  background: rgba(241, 196, 15, 0.06);
+  border: 1px solid rgba(241, 196, 15, 0.25);
+  border-radius: 8px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hof-name {
+  font-weight: 800;
+  color: #f1c40f;
+  font-size: 0.9rem;
+}
+
+.hof-role {
+  color: #d5dbdb;
+  font-size: 0.78rem;
+}
+
+/* Forge Gear Audit Toggle, Stat Highlights & Reforge Guide */
+.forge-audit-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(46, 204, 113, 0.08);
+  border: 1px solid rgba(46, 204, 113, 0.35);
+  border-radius: 999px;
+  padding: 4px 10px 4px 6px;
+  transition: all 0.2s ease;
+}
+
+.forge-audit-toggle:hover {
+  background: rgba(46, 204, 113, 0.16);
+  border-color: rgba(46, 204, 113, 0.65);
+}
+
+.forge-audit-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.forge-audit-slider {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  background: #2c3548;
+  border-radius: 999px;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.forge-audit-slider::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #bdc3c7;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.forge-audit-toggle input:checked + .forge-audit-slider {
+  background: #27ae60;
+}
+
+.forge-audit-toggle input:checked + .forge-audit-slider::after {
+  transform: translateX(14px);
+  background: #ffffff;
+}
+
+.forge-audit-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #d5f5e3;
+}
+
+/* Per-stat subtle highlight pills on Forge slot cards */
+.slot-stat.audit-good {
+  background: rgba(46, 204, 113, 0.16);
+  border-left: 2.5px solid #2ecc71;
+  color: #7dcea0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.slot-stat.audit-low {
+  background: rgba(241, 196, 15, 0.15);
+  border-left: 2.5px solid #f1c40f;
+  color: #f9e79f;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.slot-stat.audit-bad {
+  background: rgba(231, 76, 60, 0.17);
+  border-left: 2.5px solid #e74c3c;
+  color: #f5b7b1;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.slot-audit-hint {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot-audit-hint.hint-good { color: #2ecc71; }
+.slot-audit-hint.hint-low { color: #f1c40f; }
+.slot-audit-hint.hint-bad { color: #ff7675; }
+
+/* Forge Reforge Guide Panel below slots 1-8 */
+.forge-audit-panel {
+  margin-top: 12px;
+  background: #12141c;
+  border: 1px solid #2c3e50;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forge-audit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.forge-audit-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #7ed6df;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.forge-audit-legend {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #bdc3c7;
+}
+
+.audit-leg-good { color: #2ecc71; }
+.audit-leg-low { color: #f1c40f; }
+.audit-leg-bad { color: #ff7675; }
+
+.forge-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.forge-audit-row {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 3px solid #e74c3c;
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.forge-audit-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.forge-audit-row.sev-low {
+  border-left-color: #f1c40f;
+}
+
+.forge-audit-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.forge-audit-slot-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #ecf0f1;
+}
+
+.forge-audit-prio {
+  background: #2c3e50;
+  color: #f1c40f;
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 900;
+}
+
+.forge-audit-action-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.forge-audit-action-tag.tag-replace {
+  background: rgba(231, 76, 60, 0.2);
+  color: #ff7675;
+  border: 1px solid rgba(231, 76, 60, 0.45);
+}
+
+.forge-audit-action-tag.tag-upgrade {
+  background: rgba(241, 196, 15, 0.18);
+  color: #f9e79f;
+  border: 1px solid rgba(241, 196, 15, 0.45);
+}
+
+.forge-audit-swap-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.audit-chip {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+
+.audit-chip.chip-good {
+  background: rgba(46, 204, 113, 0.16);
+  color: #2ecc71;
+  border: 1px solid rgba(46, 204, 113, 0.35);
+}
+
+.audit-chip.chip-low {
+  background: rgba(241, 196, 15, 0.16);
+  color: #f1c40f;
+  border: 1px solid rgba(241, 196, 15, 0.35);
+}
+
+.audit-chip.chip-bad {
+  background: rgba(231, 76, 60, 0.18);
+  color: #ff7675;
+  border: 1px solid rgba(231, 76, 60, 0.4);
+}
+
+.audit-chip.chip-target {
+  background: rgba(52, 152, 219, 0.18);
+  color: #85c1e9;
+  border: 1px solid rgba(52, 152, 219, 0.45);
+}
+
+.forge-audit-arrow {
+  color: #7ed6df;
+  font-weight: 900;
+}
+
+.forge-audit-perfect {
+  text-align: center;
+  color: #2ecc71;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 6px;
+}
+
+.forge-audit-note {
+  font-size: 0.73rem;
+  color: #95a5a6;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
 }

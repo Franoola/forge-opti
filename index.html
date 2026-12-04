@@ -48,6 +48,11 @@
         <section class="card-section">
           <div class="section-header">
             <span class="section-title">FORGE ITEMS (EQUIPMENT)</span>
+            <label class="forge-audit-toggle" title="Highlight good/low/off-build % stats on Forge slots 1–8 and show reforge targets for the selected Target Build">
+              <input type="checkbox" id="chk-forge-audit">
+              <span class="forge-audit-slider"></span>
+              <span class="forge-audit-label">🔍 GEAR AUDIT</span>
+            </label>
           </div>
           <div class="slots-grid">
             <div class="slot-btn" id="slot-btn-0"></div>
@@ -59,6 +64,7 @@
             <div class="slot-btn" id="slot-btn-6"></div>
             <div class="slot-btn" id="slot-btn-7"></div>
           </div>
+          <div id="forge-audit-panel" class="forge-audit-panel hidden"></div>
         </section>
 
         <!-- Mount & Pets (Slots 9 to 12) -->
@@ -200,7 +206,10 @@
     </div>
   </main>
 
-  <footer id="app-footer" class="app-footer">made by steezy3242</footer>
+  <footer id="app-footer" class="app-footer">
+    <span class="footer-credit">made by steezy3242</span>
+    <button id="btn-open-hof" class="btn-hof-corner" title="Hall of Fame">🏆 HALL OF FAME</button>
+  </footer>
 
   <!-- ================= MODALS ================= -->
 
@@ -611,6 +620,7 @@
             <li><b>Metric Inputs:</b> Flat HP and Flat DMG accept both raw numbers and shorthand suffixes (e.g. <code>20k</code> = 20,000, <code>1.3m</code> = 1,300,000).</li>
             <li><b>📊 Quick Swap:</b> Gives an instant preview of DPS, HPS, Effective Multiplier, Build Match %, and <b>Item Quality Score</b> (with optional auto-adjustment of Storage pets/mounts for Forge slots 1–8).</li>
             <li><b>⚡ Simulate with Storage:</b> Tests the candidate item against every combination in your Mount &amp; Pet Storage, delivering a clear <b>TAKE</b> or <b>DO NOT TAKE</b> verdict, side-by-side <b>Safe</b> vs <b>Glass-Cannon</b> options when applicable, exact swap diffs (<code>Old ➔ New</code>), and a 1-click equip button.</li>
+            <li><b>🔍 Gear Audit Toggle:</b> Switch on <b>🔍 GEAR AUDIT</b> in the Forge Items header to color-code every Forge <code>%</code> substat against your selected Target Build (accounting for what your Mount &amp; Pets already cover): <b style="color:#2ecc71;">Green</b> = target stat at <code>&ge;80%</code> max roll, <b style="color:#f1c40f;">Yellow</b> = target stat below <code>80%</code>, <b style="color:#ff7675;">Red</b> = off-build or excess roll. A ranked <b>Forge Reforge Guide</b> below the slots shows which pieces to recraft first and the exact distinct stat pairs to look for.</li>
           </ul>
 
           <h5 style="color:#9b59b6; margin-top: 10px; font-size: 0.88rem;">3. Storage Optimizer (Mount &amp; Pets)</h5>
@@ -705,6 +715,11 @@
         <button class="btn-close btn-close-modal">✕</button>
       </div>
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
+        <h4 style="color:#2ecc71;">Gear Audit &amp; Hall of Fame Update:</h4>
+        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
+          <li><b>🔍 Forge Gear Audit Toggle (Slots 1–8):</b> Enable <b>🔍 GEAR AUDIT</b> in the Forge Items header to highlight <code>%</code> substats as <b style="color:#2ecc71;">Good (&ge;80%)</b>, <b style="color:#f1c40f;">Low Roll (&lt;80%)</b>, or <b style="color:#ff7675;">Replace (Off-Build / Excess)</b> purely against your selected Target Build's 24-slot plan, complete with a ranked <b>Forge Reforge Guide</b> showing exact distinct target stat pairs to roll on each slot.</li>
+          <li><b>🏆 Hall of Fame:</b> Added a compact bottom-left <b>HALL OF FAME</b> button honoring contributors who helped shape the optimizer.</li>
+        </ul>
         <h4 style="color:#f39c12;">Ascension Prep Calculator &amp; Engine Polish Update:</h4>
         <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
           <li><b>🌟 Added Ascension Calculator (Mounts, Pets &amp; Forge):</b> Launch via <b>🌟 ASCENSION</b> beside Build Advisor, Storage Optimizer, and Tech Tree to compute exact <b>Clock Winders</b>, <b>Eggshells</b>, <b>Coins</b>, Upgrade Time, and Hammer Gold yield needed to skip cleanly to any Rarity (20% threshold) or Forge Era right after ascending.</li>
@@ -734,6 +749,36 @@
           <li><b>Slot Saturation Match:</b> % Optimal Build Match evaluates target slot saturation rather than raw DPS multiplier ratios.</li>
           <li><b>Clean Start:</b> Removed default placeholder gear for new users.</li>
         </ul>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary btn-close-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Hall of Fame Modal -->
+  <div id="hof-modal" class="modal-overlay hidden">
+    <div class="modal-box hof-modal-box">
+      <div class="modal-header">
+        <div class="modal-title" style="color:#f1c40f;">🏆 Hall of Fame</div>
+        <button class="btn-close btn-close-modal">✕</button>
+      </div>
+      <div class="modal-body hof-modal-body">
+        <!-- ===== EDIT HALL OF FAME TEXT BELOW ===== -->
+        <p class="hof-intro">
+          Special thanks to the people who had a huge impact on developing and improving Forge Master Optimizer:
+        </p>
+        <ul class="hof-list">
+          <li class="hof-entry">
+            <span class="hof-name">steezy3242</span>
+            <span class="hof-role">Creator &amp; Lead Developer</span>
+          </li>
+          <li class="hof-entry">
+            <span class="hof-name">Contributor Name</span>
+            <span class="hof-role">Game data, testing &amp; feedback</span>
+          </li>
+        </ul>
+        <!-- ===== END HALL OF FAME TEXT ===== -->
       </div>
       <div class="modal-footer">
         <button class="btn-secondary btn-close-modal">Close</button>

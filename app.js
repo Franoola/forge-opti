@@ -253,6 +253,7 @@ const DEFAULT_STATE = {
   fairy_type: "Lora",
   fairy_lvl: 20.0,
   target_build: "Ranged Flex (Mira/Lora)",
+  forge_audit_enabled: false,
   items: [
     "", "", "", "", "", "",
     "", "", "", "", "", ""
@@ -734,6 +735,7 @@ function loadState() {
         appState.pet_storage = Array.isArray(data.pet_storage) ? data.pet_storage : [];
         appState.player_tech_tree = (data.player_tech_tree && typeof data.player_tech_tree === 'object') ? data.player_tech_tree : null;
         appState.ascension_calc = (data.ascension_calc && typeof data.ascension_calc === 'object') ? data.ascension_calc : null;
+        appState.forge_audit_enabled = !!data.forge_audit_enabled;
 
         if (version < 2) {
           appState.items = appState.items.map(migrateLegacyItemString);
@@ -850,14 +852,20 @@ function updateUI() {
 
   updateProgressBar('cc', multObj.realCc * 100.0, 100.0, false, `${(multObj.realCc * 100.0).toFixed(1)}% / 100%`);
 
+  // Compute Forge Gear Audit (Slots 1-8) when toggle is enabled
+  const forgeAudit = appState.forge_audit_enabled
+    ? computeForgeGearAudit(appState.items, appState.target_build)
+    : null;
+
   // Render Gear Grid (Slots 1-8)
   for (let i = 0; i < 8; i++) {
-    renderSlotButton(i);
+    renderSlotButton(i, forgeAudit ? forgeAudit.slots[i] : null);
   }
+  renderForgeAuditPanel(forgeAudit);
 
   // Render Mount & Pets (Slots 9-12)
   for (let i = 8; i < 12; i++) {
-    renderSlotButton(i);
+    renderSlotButton(i, null);
   }
 
   // Render Errors if any
@@ -896,7 +904,409 @@ function updateProgressBar(key, cur, cap, isCut = false, customText = null) {
   }
 }
 
-function renderSlotButton(idx) {
+const FORGE_AUDIT_GOOD_THRESHOLD = 0.80;
+const FORGE_AUDIT_TAG_PRIORITY = ["ls", "scd", "as", "hp", "md", "dc", "cc", "cd", "rd", "dmg", "hr", "bc", "sd"];
+
+function getForgeSlotLabel(idx) {
+  if (idx === 5) return "WEAPON";
+  return `S${idx + 1}`;
+}
+
+function formatAuditTagShort(tag) {
+  return tag.toUpperCase();
+}
+
+/**
+ * Pure Target-Build Forge Gear Audit (Slots 1-8):
+ * - Mount & Pets (Slots 9-12) claim Target Build quota first (fixed core).
+ * - Remaining quota is filled by the highest Forge rolls per stat:
+ *   >= 80% of max roll => good (green), < 80% => low (yellow), excess / off-build => bad (red).
+ * - Assigns missing Target Build stats to bad/empty Forge slots with strict no-duplicate-per-item enforcement.
+ */
+function computeForgeGearAudit(itemsArr, targetBuildName) {
+  const spec = TARGET_BUILD_SPECS[targetBuildName] || TARGET_BUILD_SPECS["Ranged Flex (Mira/Lora)"];
+  const matchRes = calculateSlotSaturationMatch(itemsArr, targetBuildName);
+  const targetSlots = matchRes.slots || spec.slots;
+
+  const remainingQuota = {};
+  for (const tag in targetSlots) {
+    remainingQuota[tag] = targetSlots[tag];
+  }
+
+  // 1. Mount & Pets (slots 8..11) claim Target Build quota first
+  let petWastedCount = 0;
+  for (let i = 8; i < 12; i++) {
+    const raw = itemsArr[i];
+    if (!raw) continue;
+    const { cleanStr } = parseItemRarity(raw, false);
+    const parts = cleanStr.split(",").map(p => p.trim());
+    for (const p of parts) {
+      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+      if (!m) continue;
+      const tag = m[2];
+      if (MAX_ROLLS[tag] === undefined) continue;
+      if ((remainingQuota[tag] || 0) > 0) {
+        remainingQuota[tag]--;
+      } else {
+        petWastedCount++;
+      }
+    }
+  }
+
+  // 2. Parse Forge slots (0..7)
+  const slotData = [];
+  const forgeRollsByTag = {};
+  for (let i = 0; i < 8; i++) {
+    const raw = itemsArr[i] || "";
+    const isWeapon = (i === 5);
+    const { weapon, cleanStr } = parseItemRarity(raw, isWeapon);
+    const rolls = [];
+
+    if (cleanStr) {
+      const parts = cleanStr.split(",").map(p => p.trim());
+      for (const p of parts) {
+        const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+        if (!m) continue;
+        let val = parseFloat(m[1]);
+        const tag = m[2];
+        if (MAX_ROLLS[tag] === undefined) continue;
+        const effectiveVal = (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) ? ITEM_CAPS[tag] : val;
+        const sat = Math.min(effectiveVal / MAX_ROLLS[tag], 1.0);
+        const rollObj = {
+          slotIdx: i,
+          rollIdx: rolls.length,
+          tag,
+          val: effectiveVal,
+          rawText: p,
+          sat,
+          status: "bad",
+          reason: targetSlots[tag] ? "excess" : "offbuild"
+        };
+        rolls.push(rollObj);
+        if (!forgeRollsByTag[tag]) forgeRollsByTag[tag] = [];
+        forgeRollsByTag[tag].push(rollObj);
+      }
+    }
+
+    const weaponMismatch = isWeapon && !!raw && !!weapon && !!spec.weapon && weapon !== spec.weapon;
+    slotData.push({
+      slotIdx: i,
+      label: getForgeSlotLabel(i),
+      isEmpty: !raw,
+      weapon,
+      expectedWeapon: isWeapon ? (spec.weapon || null) : null,
+      weaponMismatch,
+      rolls,
+      assignedTargets: [],
+      unassignedBadCount: 0,
+      conflictTags: []
+    });
+  }
+
+  // 3. Allocate remaining Target Build quota to highest Forge rolls per tag
+  for (const tag in forgeRollsByTag) {
+    const quota = remainingQuota[tag] || 0;
+    const sorted = forgeRollsByTag[tag].slice().sort((a, b) => b.val - a.val);
+    let used = 0;
+    for (const r of sorted) {
+      if (used < quota) {
+        r.status = r.sat >= FORGE_AUDIT_GOOD_THRESHOLD ? "good" : "low";
+        r.reason = r.status === "good" ? "good" : "low";
+        used++;
+      } else {
+        r.status = "bad";
+        r.reason = targetSlots[tag] ? "excess" : "offbuild";
+      }
+    }
+    if (remainingQuota[tag] !== undefined) {
+      remainingQuota[tag] = Math.max(0, quota - used);
+    }
+  }
+
+  // 4. Compute open Forge openings & assign missing Target Build tags (strictly distinct per item)
+  const slotTrackers = slotData.map(sd => {
+    const keptTags = [];
+    const keptSet = new Set();
+    let keptRollCount = 0;
+    for (const r of sd.rolls) {
+      if (r.status === "good" || r.status === "low") {
+        keptRollCount++;
+        if (!keptSet.has(r.tag)) {
+          keptSet.add(r.tag);
+          keptTags.push(r.tag);
+        }
+      }
+    }
+    const openCount = Math.max(0, 2 - keptRollCount);
+    return {
+      sd,
+      keptTags,
+      usedSet: new Set(keptTags),
+      openCount
+    };
+  });
+
+  const totalOpenSlots = slotTrackers.reduce((s, t) => s + t.openCount, 0);
+  const totalMissingBefore = Object.values(remainingQuota).reduce((s, c) => s + c, 0);
+  const tightMode = totalMissingBefore > totalOpenSlots;
+
+  // Most constrained slots first (openCount === 1 before openCount === 2)
+  const orderedTrackers = slotTrackers
+    .filter(t => t.openCount > 0)
+    .sort((a, b) => a.openCount - b.openCount || a.sd.slotIdx - b.sd.slotIdx);
+
+  function pickNextTagForTracker(tracker) {
+    const candidates = Object.keys(remainingQuota).filter(
+      tag => remainingQuota[tag] > 0 && !tracker.usedSet.has(tag)
+    );
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => {
+      const pa = FORGE_AUDIT_TAG_PRIORITY.indexOf(a);
+      const pb = FORGE_AUDIT_TAG_PRIORITY.indexOf(b);
+      const prioA = pa === -1 ? 99 : pa;
+      const prioB = pb === -1 ? 99 : pb;
+
+      // When Forge openings are tighter than missing slots, prioritize essential stats (LS, SCD, AS) first
+      if (tightMode) {
+        const critA = prioA <= 2 ? 0 : 1;
+        const critB = prioB <= 2 ? 0 : 1;
+        if (critA !== critB) return critA - critB;
+      }
+      // Highest remaining count first maximizes feasibility under no-duplicate-per-item constraint
+      if (remainingQuota[b] !== remainingQuota[a]) return remainingQuota[b] - remainingQuota[a];
+      return prioA - prioB;
+    });
+
+    return candidates[0];
+  }
+
+  for (const tracker of orderedTrackers) {
+    while (tracker.sd.assignedTargets.length < tracker.openCount) {
+      const picked = pickNextTagForTracker(tracker);
+      if (picked) {
+        tracker.sd.assignedTargets.push(picked);
+        tracker.usedSet.add(picked);
+        remainingQuota[picked]--;
+        continue;
+      }
+
+      // Attempt 2-opt swap with an earlier slot if a missing tag exists but conflicts with tracker.usedSet
+      const leftoverMissing = Object.keys(remainingQuota).filter(t => remainingQuota[t] > 0);
+      if (leftoverMissing.length === 0) break;
+
+      let resolved = false;
+      for (const conflictTag of leftoverMissing) {
+        for (const other of orderedTrackers) {
+          if (other === tracker) continue;
+          if (other.usedSet.has(conflictTag)) continue;
+          const swapIdx = other.sd.assignedTargets.findIndex(t => !tracker.usedSet.has(t));
+          if (swapIdx !== -1) {
+            const movedTag = other.sd.assignedTargets[swapIdx];
+            other.sd.assignedTargets[swapIdx] = conflictTag;
+            other.usedSet.delete(movedTag);
+            other.usedSet.add(conflictTag);
+
+            tracker.sd.assignedTargets.push(movedTag);
+            tracker.usedSet.add(movedTag);
+            remainingQuota[conflictTag]--;
+            resolved = true;
+            break;
+          }
+        }
+        if (resolved) break;
+      }
+
+      if (!resolved) {
+        tracker.sd.conflictTags = leftoverMissing.slice();
+        break;
+      }
+    }
+    tracker.sd.unassignedBadCount = Math.max(0, tracker.openCount - tracker.sd.assignedTargets.length);
+  }
+
+  // 5. Build ranked reforge priority list
+  const actionList = [];
+  for (const tracker of slotTrackers) {
+    const sd = tracker.sd;
+    const badRolls = sd.rolls.filter(r => r.status === "bad");
+    const lowRolls = sd.rolls.filter(r => r.status === "low");
+    const goodRolls = sd.rolls.filter(r => r.status === "good");
+
+    const needsAction = sd.isEmpty || badRolls.length > 0 || lowRolls.length > 0 || sd.assignedTargets.length > 0 || sd.weaponMismatch;
+    if (!needsAction) continue;
+
+    let severity = 0;
+    let actionBadge = "Upgrade Roll";
+    let severityClass = "sev-low";
+
+    if (sd.isEmpty || badRolls.length >= 2) {
+      severity = 500;
+      actionBadge = sd.isEmpty ? "Empty Slot" : "Reforge Both";
+      severityClass = "sev-bad";
+    } else if (sd.weaponMismatch) {
+      severity = 460;
+      actionBadge = "Wrong Weapon";
+      severityClass = "sev-bad";
+    } else if (badRolls.length === 1 && lowRolls.length >= 1) {
+      severity = 400;
+      actionBadge = "Replace 1 + Upgrade";
+      severityClass = "sev-bad";
+    } else if (badRolls.length === 1) {
+      severity = 320;
+      actionBadge = "Replace 1 Stat";
+      severityClass = "sev-bad";
+    } else if (sd.assignedTargets.length > 0) {
+      severity = 280;
+      actionBadge = "Add Missing Stat";
+      severityClass = "sev-bad";
+    } else {
+      // Only low rolls (< 80% of max)
+      const worstSat = Math.min(...lowRolls.map(r => r.sat));
+      severity = 100 + Math.round((1.0 - worstSat) * 100);
+      actionBadge = lowRolls.length >= 2 ? "Upgrade 2 Rolls" : "Upgrade Roll";
+      severityClass = "sev-low";
+    }
+
+    actionList.push({
+      slotIdx: sd.slotIdx,
+      label: sd.label,
+      severity,
+      severityClass,
+      actionBadge,
+      sd,
+      keptTags: tracker.keptTags,
+      badRolls,
+      lowRolls,
+      goodRolls
+    });
+  }
+
+  actionList.sort((a, b) => b.severity - a.severity || a.slotIdx - b.slotIdx);
+
+  const remainingUnfilled = Object.values(remainingQuota).reduce((s, c) => s + c, 0);
+
+  return {
+    targetBuildName: spec.name,
+    spec,
+    targetSlots,
+    slots: slotData,
+    actionList,
+    remainingQuota,
+    remainingUnfilled,
+    petWastedCount
+  };
+}
+
+function renderForgeAuditPanel(audit) {
+  const panel = document.getElementById('forge-audit-panel');
+  if (!panel) return;
+
+  if (!audit) {
+    panel.classList.add('hidden');
+    panel.innerHTML = "";
+    return;
+  }
+
+  panel.classList.remove('hidden');
+
+  let bodyHtml = "";
+  if (audit.actionList.length === 0) {
+    bodyHtml = `<div class="forge-audit-perfect">✨ All 8 Forge slots match <b>${audit.targetBuildName}</b> at &ge;80% roll quality!</div>`;
+  } else {
+    bodyHtml = `<div class="forge-audit-list">` + audit.actionList.map((item, idx) => {
+      const sd = item.sd;
+      const isBadAction = item.severityClass === "sev-bad";
+      const tagClass = isBadAction ? "tag-replace" : "tag-upgrade";
+
+      // Current % stats chips
+      let currChips = "";
+      if (sd.isEmpty || sd.rolls.length === 0) {
+        currChips = `<span class="audit-chip chip-bad">No % stats</span>`;
+      } else {
+        currChips = sd.rolls.map(r => {
+          const pctOfMax = Math.round(r.sat * 100);
+          const cls = r.status === "good" ? "chip-good" : (r.status === "low" ? "chip-low" : "chip-bad");
+          const suffix = r.status === "low" ? ` (${pctOfMax}%)` : (r.status === "bad" ? (r.reason === "excess" ? " excess" : "") : "");
+          return `<span class="audit-chip ${cls}">${r.val}% ${formatAuditTagShort(r.tag)}${suffix}</span>`;
+        }).join("");
+      }
+
+      // Target stat pair chips (e.g. "HP, AS" or "Upgrade AS (>=32%), keep MD")
+      const targetChipsArr = [];
+      if (sd.weaponMismatch && sd.expectedWeapon) {
+        const expName = sd.expectedWeapon === "M" ? "⚔️ MELEE" : "🏹 RANGED";
+        targetChipsArr.push(`<span class="audit-chip chip-target">${expName}</span>`);
+      }
+
+      // New stats to look for
+      for (const tTag of sd.assignedTargets) {
+        const minGood = Number((MAX_ROLLS[tTag] * FORGE_AUDIT_GOOD_THRESHOLD).toFixed(1));
+        targetChipsArr.push(`<span class="audit-chip chip-target">+ ${formatAuditTagShort(tTag)} (&ge;${minGood}%)</span>`);
+      }
+
+      // Kept stats on the same item
+      for (const r of sd.rolls) {
+        if (r.status === "good") {
+          targetChipsArr.push(`<span class="audit-chip chip-good">${formatAuditTagShort(r.tag)}</span>`);
+        } else if (r.status === "low") {
+          const minGood = Number((MAX_ROLLS[r.tag] * FORGE_AUDIT_GOOD_THRESHOLD).toFixed(1));
+          targetChipsArr.push(`<span class="audit-chip chip-low">${formatAuditTagShort(r.tag)} &ge;${minGood}%</span>`);
+        }
+      }
+
+      if (targetChipsArr.length === 0 && sd.conflictTags.length > 0) {
+        const cList = sd.conflictTags.map(formatAuditTagShort).join("/");
+        targetChipsArr.push(`<span class="audit-chip chip-target">Any target stat (missing ${cList} already on slot)</span>`);
+      } else if (targetChipsArr.length === 0) {
+        targetChipsArr.push(`<span class="audit-chip chip-good">Target slots covered</span>`);
+      }
+
+      return `
+        <div class="forge-audit-row ${item.severityClass}" onclick="openCalibrationModal(${item.slotIdx})" title="Click to open Calibration for ${item.label}">
+          <div class="forge-audit-row-top">
+            <div class="forge-audit-slot-info">
+              <span class="forge-audit-prio">#${idx + 1}</span>
+              <span>${item.label}</span>
+            </div>
+            <span class="forge-audit-action-tag ${tagClass}">${item.actionBadge}</span>
+          </div>
+          <div class="forge-audit-swap-line">
+            ${currChips}
+            <span class="forge-audit-arrow">➔</span>
+            <span style="color:#95a5a6; font-size:0.72rem; font-weight:700;">Look for:</span>
+            ${targetChipsArr.join("")}
+          </div>
+        </div>
+      `;
+    }).join("") + `</div>`;
+  }
+
+  let noteHtml = "";
+  if (audit.remainingUnfilled > 0) {
+    const remParts = Object.entries(audit.remainingQuota)
+      .filter(([, cnt]) => cnt > 0)
+      .map(([tag, cnt]) => `${cnt}x ${formatAuditTagShort(tag)}`);
+    if (remParts.length > 0) {
+      noteHtml = `<div class="forge-audit-note">ℹ️ Remaining target stats not fittable in Forge slots alone (${remParts.join(", ")}) depend on Mount/Pet slots or rearranging duplicate stats across items.</div>`;
+    }
+  }
+
+  panel.innerHTML = `
+    <div class="forge-audit-header">
+      <span class="forge-audit-title">🔍 Forge Reforge Guide — ${audit.targetBuildName}</span>
+      <div class="forge-audit-legend">
+        <span class="audit-leg-good">● &ge;80% Good</span>
+        <span class="audit-leg-low">● &lt;80% Low Roll</span>
+        <span class="audit-leg-bad">● Replace</span>
+      </div>
+    </div>
+    ${bodyHtml}
+    ${noteHtml}
+  `;
+}
+
+function renderSlotButton(idx, slotAudit = null) {
   const btn = document.getElementById(`slot-btn-${idx}`);
   if (!btn) return;
 
@@ -912,7 +1322,12 @@ function renderSlotButton(idx) {
   else if (idx === 11) title = "PET 3";
 
   if (!raw) {
-    btn.innerHTML = `<div class="slot-header"><span class="slot-title">${title}</span></div><div class="slot-empty">(EMPTY)</div>`;
+    let emptyHint = "";
+    if (slotAudit && slotAudit.assignedTargets.length > 0) {
+      const lookStr = slotAudit.assignedTargets.map(formatAuditTagShort).join(", ");
+      emptyHint = `<div class="slot-audit-hint hint-bad">➔ ${lookStr}</div>`;
+    }
+    btn.innerHTML = `<div class="slot-header"><span class="slot-title">${title}</span></div><div class="slot-empty">(EMPTY)</div>${emptyHint}`;
     btn.style.borderColor = '#2c3e50';
     btn.style.boxShadow = 'none';
     return;
@@ -920,7 +1335,47 @@ function renderSlotButton(idx) {
 
   const { rarity, weapon, cleanStr } = parseItemRarity(raw, isWeapon);
   const formatted = formatDisplayItemString(cleanStr);
-  const lines = formatted.split(", ").map(l => `<div class="slot-stat">${l}</div>`).join("");
+  let substatIdx = 0;
+  const lines = formatted.split(", ").map(l => {
+    const m = l.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+    let cls = "slot-stat";
+    let tip = "";
+    if (slotAudit && m && MAX_ROLLS[m[2]] !== undefined) {
+      const rInfo = slotAudit.rolls[substatIdx++];
+      if (rInfo) {
+        const pct = Math.round(rInfo.sat * 100);
+        if (rInfo.status === "good") {
+          cls += " audit-good";
+          tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Keep"`;
+        } else if (rInfo.status === "low") {
+          cls += " audit-low";
+          tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Low roll (aim for ≥80%)"`;
+        } else {
+          cls += " audit-bad";
+          tip = ` title="${rInfo.reason === "excess" ? "Excess roll beyond Target Build cap" : "Off-build stat"} — Replace"`;
+        }
+      }
+    }
+    return `<div class="${cls}"${tip}>${l}</div>`;
+  }).join("");
+
+  let auditHintHtml = "";
+  if (slotAudit) {
+    const hasBad = slotAudit.rolls.some(r => r.status === "bad");
+    const hasLow = slotAudit.rolls.some(r => r.status === "low");
+    if (slotAudit.weaponMismatch && slotAudit.expectedWeapon) {
+      auditHintHtml = `<div class="slot-audit-hint hint-bad">⚠ Need ${slotAudit.expectedWeapon === "M" ? "MELEE" : "RANGED"}</div>`;
+    } else if ((hasBad || slotAudit.assignedTargets.length > 0) && slotAudit.assignedTargets.length > 0) {
+      auditHintHtml = `<div class="slot-audit-hint hint-bad">➔ ${slotAudit.assignedTargets.map(formatAuditTagShort).join(", ")}</div>`;
+    } else if (hasBad) {
+      auditHintHtml = `<div class="slot-audit-hint hint-bad">✕ Off-build / Excess</div>`;
+    } else if (hasLow) {
+      const lowTags = slotAudit.rolls.filter(r => r.status === "low").map(r => formatAuditTagShort(r.tag));
+      auditHintHtml = `<div class="slot-audit-hint hint-low">▲ Roll ${lowTags.join(", ")}</div>`;
+    } else if (slotAudit.rolls.length >= 2) {
+      auditHintHtml = `<div class="slot-audit-hint hint-good">✓ Good (&ge;80%)</div>`;
+    }
+  }
 
   const raritiesMap = isHybrid ? PET_RARITIES : ITEM_RARITIES;
   const rCfg = rarity && raritiesMap[rarity] ? raritiesMap[rarity] : (rarity && ALL_RARITIES_MAP[rarity.toLowerCase()] ? ALL_RARITIES_MAP[rarity.toLowerCase()] : null);
@@ -949,6 +1404,7 @@ function renderSlotButton(idx) {
       <div class="slot-badges">${badge}</div>
     </div>
     <div class="slot-body">${lines}</div>
+    ${auditHintHtml}
   `;
 }
 
@@ -2397,9 +2853,11 @@ function syncConfigControlsFromState() {
   const targetSelect = document.getElementById('select-target-build');
   const fairyTypeSelect = document.getElementById('select-fairy-type');
   const fairyInp = document.getElementById('inp-fairy-lvl');
+  const auditChk = document.getElementById('chk-forge-audit');
   if (targetSelect) targetSelect.value = appState.target_build;
   if (fairyTypeSelect) fairyTypeSelect.value = appState.fairy_type || "Lora";
   if (fairyInp) fairyInp.value = appState.fairy_lvl;
+  if (auditChk) auditChk.checked = !!appState.forge_audit_enabled;
 }
 
 function openImportExportModal() {
@@ -2431,6 +2889,9 @@ function handleJsonImport() {
     }
     if (data.ascension_calc && typeof data.ascension_calc === 'object') {
       appState.ascension_calc = data.ascension_calc;
+    }
+    if (typeof data.forge_audit_enabled === 'boolean') {
+      appState.forge_audit_enabled = data.forge_audit_enabled;
     }
 
     if (version < 2) {
@@ -2537,6 +2998,16 @@ window.addEventListener('DOMContentLoaded', () => {
     updateUI();
   });
 
+  // Forge Gear Audit toggle
+  const auditChk = document.getElementById('chk-forge-audit');
+  if (auditChk) {
+    auditChk.addEventListener('change', (e) => {
+      appState.forge_audit_enabled = !!e.target.checked;
+      saveState();
+      updateUI();
+    });
+  }
+
   // Weapon toggle buttons in modal
   document.getElementById('btn-wp-m').addEventListener('click', () => setWeaponButtonActive('M'));
   document.getElementById('btn-wp-r').addEventListener('click', () => setWeaponButtonActive('R'));
@@ -2594,6 +3065,12 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-open-notes').addEventListener('click', () => {
     document.getElementById('notes-modal').classList.remove('hidden');
   });
+  const btnOpenHof = document.getElementById('btn-open-hof');
+  if (btnOpenHof) {
+    btnOpenHof.addEventListener('click', () => {
+      document.getElementById('hof-modal').classList.remove('hidden');
+    });
+  }
 
   // Slot clicks
   for (let i = 0; i < 12; i++) {
@@ -2605,12 +3082,11 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Close modals on click background or close button
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
-    const closeBtn = overlay.querySelector('.btn-close-modal');
-    if (closeBtn) {
+    overlay.querySelectorAll('.btn-close-modal').forEach(closeBtn => {
       closeBtn.addEventListener('click', () => {
         overlay.classList.add('hidden');
       });
-    }
+    });
 
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) {
