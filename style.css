@@ -2457,27 +2457,27 @@ select:focus, input:focus, textarea:focus {
 
 /* Per-stat subtle highlight pills on Forge slot cards */
 .slot-stat.audit-good {
-  background: rgba(46, 204, 113, 0.16);
-  border-left: 2.5px solid #2ecc71;
-  color: #7dcea0;
+  background: rgba(46, 204, 113, 0.18);
+  border-left: 3px solid #2ecc71;
+  color: #2ecc71;
   padding: 1px 5px;
   border-radius: 4px;
   font-weight: 700;
 }
 
 .slot-stat.audit-low {
-  background: rgba(241, 196, 15, 0.15);
-  border-left: 2.5px solid #f1c40f;
-  color: #f9e79f;
+  background: rgba(241, 196, 15, 0.18);
+  border-left: 3px solid #f1c40f;
+  color: #f1c40f;
   padding: 1px 5px;
   border-radius: 4px;
   font-weight: 700;
 }
 
 .slot-stat.audit-bad {
-  background: rgba(231, 76, 60, 0.17);
-  border-left: 2.5px solid #e74c3c;
-  color: #f5b7b1;
+  background: rgba(231, 76, 60, 0.20);
+  border-left: 3px solid #e74c3c;
+  color: #ff6b6b;
   padding: 1px 5px;
   border-radius: 4px;
   font-weight: 700;

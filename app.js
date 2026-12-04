@@ -331,29 +331,27 @@ function formatItemSummary(rawStr) {
   return `${rarityPrefix}${formattedStats}`;
 }
 
-function formatDisplayItemString(cleanStr) {
-  if (!cleanStr) return "";
-  const parts = cleanStr.split(",").map(p => p.trim());
-  const formatted = [];
-  for (const p of parts) {
-    const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
-    if (m) {
-      const val = parseFloat(m[1]);
-      const tag = m[2];
-      if (['h', 'kh', 'mh'].includes(tag)) {
-        const mult = tag === 'mh' ? 1000000.0 : (tag === 'kh' ? 1000.0 : 1.0);
-        formatted.push(`${formatMetricValue(val * mult)}h`);
-      } else if (['d', 'kd'].includes(tag)) {
-        const mult = tag === 'kd' ? 1000.0 : 1.0;
-        formatted.push(`${formatMetricValue(val * mult)}d`);
-      } else {
-        formatted.push(p);
-      }
-    } else {
-      formatted.push(p);
+function formatDisplayToken(part) {
+  const p = String(part || "").trim();
+  if (!p) return "";
+  const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+  if (m) {
+    const val = parseFloat(m[1]);
+    const tag = m[2];
+    if (['h', 'kh', 'mh'].includes(tag)) {
+      const mult = tag === 'mh' ? 1000000.0 : (tag === 'kh' ? 1000.0 : 1.0);
+      return `${formatMetricValue(val * mult)}h`;
+    } else if (['d', 'kd'].includes(tag)) {
+      const mult = tag === 'kd' ? 1000.0 : 1.0;
+      return `${formatMetricValue(val * mult)}d`;
     }
   }
-  return formatted.join(", ");
+  return p;
+}
+
+function formatDisplayItemString(cleanStr) {
+  if (!cleanStr) return "";
+  return cleanStr.split(",").map(formatDisplayToken).filter(Boolean).join(", ");
 }
 
 function migrateLegacyItemString(itemStr) {
@@ -1334,29 +1332,35 @@ function renderSlotButton(idx, slotAudit = null) {
   }
 
   const { rarity, weapon, cleanStr } = parseItemRarity(raw, isWeapon);
-  const formatted = formatDisplayItemString(cleanStr);
+  const rawParts = cleanStr ? cleanStr.split(",").map(p => p.trim()).filter(Boolean) : [];
   let substatIdx = 0;
-  const lines = formatted.split(", ").map(l => {
-    const m = l.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+  const lines = rawParts.map(rawPart => {
+    const displayText = formatDisplayToken(rawPart);
+    const m = rawPart.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
     let cls = "slot-stat";
+    let inlineStyle = "";
     let tip = "";
+    // Match against RAW token so flat DMG formatted as "1.3md" never collides with Melee DMG ("md")
     if (slotAudit && m && MAX_ROLLS[m[2]] !== undefined) {
       const rInfo = slotAudit.rolls[substatIdx++];
       if (rInfo) {
         const pct = Math.round(rInfo.sat * 100);
         if (rInfo.status === "good") {
           cls += " audit-good";
+          inlineStyle = ` style="color:#2ecc71; background:rgba(46,204,113,0.18); border-left:3px solid #2ecc71; padding:1px 5px; border-radius:4px; font-weight:700;"`;
           tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Keep"`;
         } else if (rInfo.status === "low") {
           cls += " audit-low";
+          inlineStyle = ` style="color:#f1c40f; background:rgba(241,196,15,0.18); border-left:3px solid #f1c40f; padding:1px 5px; border-radius:4px; font-weight:700;"`;
           tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Low roll (aim for ≥80%)"`;
         } else {
           cls += " audit-bad";
+          inlineStyle = ` style="color:#ff6b6b; background:rgba(231,76,60,0.20); border-left:3px solid #e74c3c; padding:1px 5px; border-radius:4px; font-weight:700;"`;
           tip = ` title="${rInfo.reason === "excess" ? "Excess roll beyond Target Build cap" : "Off-build stat"} — Replace"`;
         }
       }
     }
-    return `<div class="${cls}"${tip}>${l}</div>`;
+    return `<div class="${cls}"${inlineStyle}${tip}>${displayText}</div>`;
   }).join("");
 
   let auditHintHtml = "";
