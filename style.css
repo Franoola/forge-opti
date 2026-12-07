@@ -48,7 +48,7 @@ header.app-header {
 }
 
 .header-container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   width: 100%;
 }
@@ -142,7 +142,7 @@ header.app-header {
 
 /* Main Container & Responsive Layout */
 main.main-container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 16px;
   width: 100%;
@@ -157,7 +157,7 @@ main.main-container {
 @media (min-width: 1024px) {
   .app-layout {
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
+    grid-template-columns: 1.28fr 0.72fr;
     gap: 20px;
     align-items: start;
   }
@@ -345,16 +345,56 @@ main.main-container {
   cursor: not-allowed;
 }
 
-/* Grid for Items (Slots 1-8) */
+/* Grid for Items (Mount & Pets default: 2 cols mobile, 4 cols desktop) */
 .slots-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 @media (min-width: 600px) {
   .slots-grid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Forge Equipment Grid (Slots 1-8): 5 top + 3 bottom on tablet/desktop */
+.slots-grid.forge-slots-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .slots-grid.forge-slots-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .slots-grid.forge-slots-grid .slot-btn {
+    padding: 8px 8px 7px;
+    min-height: 112px;
+  }
+
+  .slots-grid.forge-slots-grid .slot-title {
+    font-size: 0.74rem;
+  }
+
+  .slots-grid.forge-slots-grid .rarity-badge {
+    font-size: 0.56rem;
+    padding: 1px 4px;
+    max-width: 78px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slots-grid.forge-slots-grid .weapon-flag-badge {
+    font-size: 0.58rem;
+    padding: 1px 4px;
+  }
+
+  .slots-grid.forge-slots-grid .slot-body {
+    font-size: 0.74rem;
   }
 }
 
@@ -371,6 +411,67 @@ main.main-container {
   justify-content: space-between;
   transition: transform 0.1s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
   user-select: none;
+  position: relative;
+  min-width: 0;
+}
+
+.slot-btn.slot-locked {
+  background: linear-gradient(160deg, #161621 65%, rgba(241, 196, 15, 0.12) 100%);
+}
+
+.slot-btn.slot-godroll {
+  background: linear-gradient(160deg, #131c24 55%, rgba(26, 188, 156, 0.16) 100%);
+}
+
+.slot-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  min-height: 24px;
+}
+
+.slot-footer.no-divider {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 4px;
+  justify-content: flex-end;
+}
+
+.slot-lock-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #95a5a6;
+  font-size: 0.74rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.slot-lock-btn:hover {
+  border-color: rgba(241, 196, 15, 0.65);
+  background: rgba(241, 196, 15, 0.15);
+  color: #f1c40f;
+  transform: scale(1.06);
+}
+
+.slot-lock-btn.is-locked {
+  border-color: #f1c40f;
+  background: rgba(241, 196, 15, 0.24);
+  color: #f1c40f;
+  box-shadow: 0 0 8px rgba(241, 196, 15, 0.35);
 }
 
 .slot-btn:active {
@@ -385,19 +486,25 @@ main.main-container {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 4px;
   margin-bottom: 6px;
 }
 
 .slot-title {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 900;
   color: var(--text-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .slot-badges {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 
 .rarity-badge {
@@ -762,6 +869,26 @@ select:focus, input:focus, textarea:focus {
   line-height: 1.2;
   text-align: center;
   margin: 0;
+}
+
+.calib-modal-footer .calib-btn-full {
+  grid-column: 1 / -1;
+}
+
+.btn-sim-unified {
+  background: linear-gradient(135deg, #2980b9, #8e44ad);
+  color: #ffffff;
+  border: none;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 14px rgba(142, 68, 173, 0.35);
+}
+
+.btn-sim-unified:hover {
+  background: linear-gradient(135deg, #3498db, #9b59b6);
+  box-shadow: 0 0 18px rgba(155, 89, 182, 0.55);
+  transform: translateY(-1px);
 }
 
 .btn-clear-slot {
@@ -2579,19 +2706,83 @@ select:focus, input:focus, textarea:focus {
 }
 
 .slot-audit-hint {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.08);
-  font-size: 0.68rem;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  font-size: 0.67rem;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
 }
 
 .slot-audit-hint.hint-good { color: #2ecc71; }
 .slot-audit-hint.hint-low { color: #f1c40f; }
 .slot-audit-hint.hint-bad { color: #ff7675; }
+.slot-audit-hint.hint-locked { color: #f1c40f; }
+.slot-audit-hint.hint-godroll {
+  display: inline-block;
+  flex: 0 1 auto;
+  background: linear-gradient(135deg, rgba(26, 188, 156, 0.26), rgba(241, 196, 15, 0.24));
+  border: 1px solid rgba(46, 204, 113, 0.6);
+  color: #7ef9df;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 0.61rem;
+  letter-spacing: 0.2px;
+}
+
+/* Remaining Target Pool Bar */
+.forge-pool-bar {
+  margin-top: 10px;
+  background: rgba(18, 22, 32, 0.9);
+  border: 1px solid #2c3e50;
+  border-left: 3px solid #f1c40f;
+  border-radius: 8px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+
+.forge-pool-label {
+  font-weight: 800;
+  color: #f1c40f;
+  letter-spacing: 0.3px;
+  margin-right: 2px;
+}
+
+.forge-pool-meta {
+  color: #95a5a6;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+.pool-chip {
+  background: rgba(52, 152, 219, 0.16);
+  border: 1px solid rgba(52, 152, 219, 0.45);
+  color: #85c1e9;
+  font-weight: 800;
+  font-size: 0.71rem;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.pool-chip.pool-done {
+  background: rgba(46, 204, 113, 0.16);
+  border-color: rgba(46, 204, 113, 0.45);
+  color: #2ecc71;
+}
+
+.pool-chip.pool-warn {
+  background: rgba(231, 76, 60, 0.18);
+  border-color: rgba(231, 76, 60, 0.45);
+  color: #ff7675;
+}
 
 /* Forge Reforge Guide Panel below slots 1-8 */
 .forge-audit-panel {
@@ -2632,6 +2823,7 @@ select:focus, input:focus, textarea:focus {
   color: #bdc3c7;
 }
 
+.audit-leg-godroll { color: #7ef9df; }
 .audit-leg-good { color: #2ecc71; }
 .audit-leg-low { color: #f1c40f; }
 .audit-leg-bad { color: #ff7675; }
@@ -2766,4 +2958,229 @@ select:focus, input:focus, textarea:focus {
   color: #95a5a6;
   padding-top: 4px;
   border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.forge-audit-row.sev-godroll {
+  border-left-color: #1abc9c;
+  background: linear-gradient(135deg, rgba(26, 188, 156, 0.12), rgba(241, 196, 15, 0.07));
+  border-color: rgba(26, 188, 156, 0.35);
+}
+
+.forge-audit-action-tag.tag-godroll {
+  background: linear-gradient(135deg, rgba(26, 188, 156, 0.25), rgba(241, 196, 15, 0.22));
+  color: #7ef9df;
+  border: 1px solid rgba(26, 188, 156, 0.55);
+}
+
+.btn-audit-lock {
+  background: rgba(241, 196, 15, 0.18);
+  color: #f1c40f;
+  border: 1px solid rgba(241, 196, 15, 0.55);
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-audit-lock:hover {
+  background: rgba(241, 196, 15, 0.32);
+}
+
+.forge-audit-storage-tip {
+  background: rgba(155, 89, 182, 0.14);
+  border: 1px solid rgba(155, 89, 182, 0.45);
+  border-left: 3px solid #9b59b6;
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #ecf0f1;
+}
+
+.btn-audit-apply-storage {
+  background: #8e44ad;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-audit-apply-storage:hover {
+  background: #9b59b6;
+}
+
+/* Long-Term Godroll Verdict Card (Simulate Swap) */
+.sim-verdict-card.verdict-godroll {
+  background: linear-gradient(145deg, #112224, #171a24);
+  border: 1.5px solid #1abc9c;
+  box-shadow: 0 0 18px rgba(26, 188, 156, 0.3);
+}
+
+.verdict-badge.godroll {
+  color: #7ef9df;
+}
+
+.btn-godroll-lock {
+  background: linear-gradient(135deg, #16a085, #f39c12);
+  color: #101014;
+  border: none;
+  border-radius: 6px;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 10px 16px;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
+  letter-spacing: 0.3px;
+}
+
+.btn-godroll-lock:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(26, 188, 156, 0.45);
+}
+
+.godroll-insight-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 0.78rem;
+  color: #d5f5e3;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.godroll-deadlock-banner {
+  background: rgba(231, 76, 60, 0.18);
+  border: 1px solid rgba(231, 76, 60, 0.55);
+  color: #ffb3b3;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.godroll-reject-note {
+  background: rgba(241, 196, 15, 0.11);
+  border: 1px solid rgba(241, 196, 15, 0.35);
+  border-left: 3px solid #f1c40f;
+  color: #ecf0f1;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.godroll-reject-note.is-locked-keep {
+  background: rgba(26, 188, 156, 0.11);
+  border-color: rgba(26, 188, 156, 0.4);
+  border-left-color: #1abc9c;
+}
+
+/* Color-Coded Update Notes (Gear Audit tinted backgrounds + neutral readable text) */
+.patch-notes-version {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #ecf0f1;
+  margin-bottom: 10px;
+  letter-spacing: 0.3px;
+}
+
+.patch-notes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.patch-item {
+  border-radius: 7px;
+  padding: 9px 12px;
+  color: #ecf0f1;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.patch-item.patch-new {
+  background: rgba(46, 204, 113, 0.15);
+  border: 1px solid rgba(46, 204, 113, 0.28);
+  border-left: 3px solid #2ecc71;
+}
+
+.patch-item.patch-changed {
+  background: rgba(241, 196, 15, 0.14);
+  border: 1px solid rgba(241, 196, 15, 0.28);
+  border-left: 3px solid #f1c40f;
+}
+
+.patch-item.patch-removed {
+  background: rgba(231, 76, 60, 0.16);
+  border: 1px solid rgba(231, 76, 60, 0.30);
+  border-left: 3px solid #e74c3c;
+}
+
+.patch-item-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.patch-tag {
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  color: #101014;
+  flex-shrink: 0;
+}
+
+.patch-new .patch-tag { background: #2ecc71; }
+.patch-changed .patch-tag { background: #f1c40f; }
+.patch-removed .patch-tag { background: #e74c3c; color: #ffffff; }
+
+.notes-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.notes-dismiss-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #bdc3c7;
+  cursor: pointer;
+  user-select: none;
+}
+
+.notes-dismiss-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #2ecc71;
+  cursor: pointer;
 }

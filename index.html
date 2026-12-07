@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#181820">
   <title>Forge Master Optimizer (Web & Mobile)</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
 </head>
 <body>
@@ -54,7 +54,7 @@
               <span class="forge-audit-label">🔍 GEAR AUDIT</span>
             </label>
           </div>
-          <div class="slots-grid">
+          <div class="slots-grid forge-slots-grid">
             <div class="slot-btn" id="slot-btn-0"></div>
             <div class="slot-btn" id="slot-btn-1"></div>
             <div class="slot-btn" id="slot-btn-2"></div>
@@ -64,6 +64,7 @@
             <div class="slot-btn" id="slot-btn-6"></div>
             <div class="slot-btn" id="slot-btn-7"></div>
           </div>
+          <div id="forge-pool-bar" class="forge-pool-bar hidden"></div>
           <div id="forge-audit-panel" class="forge-audit-panel hidden"></div>
         </section>
 
@@ -304,8 +305,7 @@
 
       </div>
       <div class="modal-footer calib-modal-footer">
-        <button id="btn-sim-swap" class="btn-sim calib-footer-btn" title="Quick swap comparison with current equipped pets">📊 Quick Swap</button>
-        <button id="btn-sim-storage" class="btn-purple calib-footer-btn" title="Full simulation with storage mounts & pets optimization">⚡ Simulate with Storage</button>
+        <button id="btn-sim-swap" class="btn-sim-unified calib-footer-btn calib-btn-full" title="Simulate DPS, optimal Storage pet/mount swaps, and Long-Term Godroll check">⚡ Simulate Swap</button>
         <button id="btn-clear-calib" class="btn-clear-slot calib-footer-btn" title="Clear all stats in this slot"><svg class="btn-x-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg> Clear</button>
         <button id="btn-save-calib" class="btn-primary calib-footer-btn">💾 Save to Build</button>
       </div>
@@ -684,18 +684,18 @@
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
             <li><b>Auto-Save:</b> Every change is continuously saved to your browser's local storage (<code>localStorage</code>), preserving your build even when you close the tab.</li>
             <li><b>Backup &amp; Cross-Device Sync:</b> Click <b>💾 JSON</b> in the top bar to copy or download your <code>forge_master_build.json</code>. To restore or import a save (including from PC), click <b>📂 Choose .json File</b> or paste the JSON text and press <b>📥 Import JSON</b>.</li>
-            <li><b>Full State Included:</b> Exports &amp; imports cover all 12 gear slots, Mount &amp; Pet Storage, Fairy config, your Player Tech Tree, and Ascension Prep settings. Legacy saves without the x1000 metric multiplier or with older build names are upgraded automatically.</li>
+            <li><b>Full State Included:</b> Exports &amp; imports cover all 12 gear slots, Forge slot locks, Mount &amp; Pet Storage, Fairy config, your Player Tech Tree, and Ascension Prep settings. Legacy saves without the x1000 metric multiplier or with older build names are upgraded automatically.</li>
           </ul>
 
-          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">2. Equipment Calibration &amp; Rarity (Slots 1–8)</h5>
+          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">2. Equipment Calibration, Locking &amp; Godroll Detection (Slots 1–8)</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
-            <li>Click any gear slot (1–8) to enter its stats, rarity, or test a potential upgrade.</li>
-            <li><b>Rarity Tiers:</b> Assign an Era/Rarity tier (Primitive through Divine) for border highlights and badges.</li>
-            <li><b>Slot 6 (Dedicated Weapon):</b> Toggle between <b>⚔️ MELEE [M]</b> and <b>🏹 RANGED [R]</b>. Incompatible damage stats are automatically zeroed out (Melee DMG on Ranged, Ranged DMG on Melee).</li>
-            <li><b>Metric Inputs:</b> Flat HP and Flat DMG accept both raw numbers and shorthand suffixes (e.g. <code>20k</code> = 20,000, <code>1.3m</code> = 1,300,000).</li>
-            <li><b>📊 Quick Swap:</b> Gives an instant preview of DPS, HPS, Effective Multiplier, Build Match %, and <b>Item Quality Score</b> (with optional auto-adjustment of Storage pets/mounts for Forge slots 1–8).</li>
-            <li><b>⚡ Simulate with Storage:</b> Tests the candidate item against every combination in your Mount &amp; Pet Storage, delivering a clear <b>TAKE</b> or <b>DO NOT TAKE</b> verdict, side-by-side <b>Safe</b> vs <b>Glass-Cannon</b> options when applicable, exact swap diffs (<code>Old ➔ New</code>), and a 1-click equip button.</li>
-            <li><b>🔍 Gear Audit Toggle:</b> Switch on <b>🔍 GEAR AUDIT</b> in the Forge Items header to color-code every Forge <code>%</code> substat against your selected Target Build (accounting for what your Mount &amp; Pets already cover): <b style="color:#2ecc71;">Green</b> = target stat at <code>&ge;80%</code> max roll, <b style="color:#f1c40f;">Yellow</b> = target stat below <code>80%</code>, <b style="color:#ff7675;">Red</b> = off-build or excess roll. A ranked <b>Forge Reforge Guide</b> below the slots shows which pieces to recraft first and the exact distinct stat pairs to look for.</li>
+            <li>Forge equipment slots are laid out in a <b>5 + 3</b> grid on desktop (<code>S1–S5</code> top row, <code>S6–S8</code> bottom row). Click any slot to enter its stats, rarity, or simulate a newly forged drop.</li>
+            <li><b>Rarity Tiers &amp; Metric Inputs:</b> Assign an Era/Rarity tier (Primitive through Divine). Flat Base HP and Base DMG accept raw numbers or shorthand suffixes (e.g. <code>20k</code>, <code>1.3m</code>). Pick up to 2 mutually-exclusive substats via dropdowns.</li>
+            <li><b>Slot 6 (Dedicated Weapon):</b> Toggle between <b>⚔️ MELEE [M]</b> and <b>🏹 RANGED [R]</b>. Incompatible damage stats are automatically zeroed out.</li>
+            <li><b>🔒 Forge Slot Locking (Bottom-Right Padlock):</b> Click the padlock on any equipped Forge card (<code>S1–S8</code>) to lock it as an endgame keeper. Locking subtracts its 2 substats (by slot count) from your 24-slot Target Build pool and displays a live <b>Remaining Target Pool</b> bar showing which stats you still need to craft.</li>
+            <li><b>⚡ Simulate Swap (Unified Simulator + StorageSim):</b> Tests your candidate item across your Mount &amp; Pet Storage in one click — showing immediate DPS/HPS/LS impact, Safe (<code>LS &ge; 30%</code>) vs Glass-Cannon options, Immediate Quality Score, exact pet/mount swap diffs, and a 1-click equip button.</li>
+            <li><b>💎 Long-Term Godroll Detector (Forge Slots 1–8):</b> Runs automatically inside <b>⚡ Simulate Swap</b>. If a newly rolled item has <b>2 substats matching your remaining Target Build pool at &ge;95% combined average</b> (guaranteeing both rolls &ge;90%), it flags a <b>💎 LONG-TERM GODROLL</b> card with 1-click <b>🔒 Equip &amp; Lock</b> — even if it temporarily lowers DPS or Lifesteal. Automatically checks Storage pet swaps that free pool quota, runs a <b>No-Duplicate Deadlock Check</b> on remaining free Forge slots, and strictly rejects lower-Rarity drops or Base HP/DMG drops greater than <code>15%</code>.</li>
+            <li><b>🔍 Gear Audit Toggle:</b> Switch on <b>🔍 GEAR AUDIT</b> to color-code Forge <code>%</code> substats against your Target Build (quota reserved in order: <b>Mount &amp; Pets ➔ Locked Forge ➔ Unlocked Forge</b>): <b style="color:#7ef9df;">💎 GODROLL</b> (<code>&ge;95%</code> avg matching pair), <b style="color:#2ecc71;">Green</b> (<code>&ge;80%</code> Good), <b style="color:#f1c40f;">Yellow</b> (<code>&lt;80%</code> Low Roll), <b style="color:#ff7675;">Red</b> (Off-Build / Excess). Includes a ranked <b>Forge Reforge Guide</b>, 1-click Lock suggestions for unlocked Godrolls, and a live <b>Storage Core Tip</b> whenever Storage pets improve Target Build fit.</li>
           </ul>
 
           <h5 style="color:#9b59b6; margin-top: 10px; font-size: 0.88rem;">3. Storage Optimizer (Mount &amp; Pets)</h5>
@@ -734,7 +734,7 @@
           <h5 style="color:#9b59b6; margin-top: 6px; font-size: 0.88rem;">Combat Metrics, Slot Match &amp; Item Quality</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px; font-size: 0.82rem;">
             <li><b>Optimal Build Match %:</b> Measures how completely your 24 substat rolls saturate the selected Target Build's required slots (not a raw DPS ratio). Hover the badge for a per-stat breakdown.</li>
-            <li><b>Item Quality Score (Quick Swap):</b> Evaluates how close a candidate item's substat rolls are to max caps relative to the rest of your loadout — automatically penalizing wasted AS between breakpoints, overcapped CC/DC/SCD, incompatible weapon DMG, and unused Skill DMG.</li>
+            <li><b>Immediate Quality Score (Simulate Swap):</b> Evaluates how close a candidate item's substat rolls are to max caps relative to your current loadout — automatically penalizing wasted AS between breakpoints, overcapped CC/DC/SCD, incompatible weapon DMG, and unused Skill DMG.</li>
             <li><b>Composite Build Score:</b> Used by the Storage Optimizer and Simulator to rank loadouts — starts from Real DPS and weights in sustain (HPS/DPS ratio), effective HP, and Mira's anti-crit mitigation.</li>
           </ul>
 
@@ -782,51 +782,59 @@
     </div>
   </div>
 
-  <!-- 6. Updates / Patch Notes Modal -->
+  <!-- 6. Updates / Patch Notes Modal (Latest Release Diff Only) -->
   <div id="notes-modal" class="modal-overlay hidden">
-    <div class="modal-box">
+    <div class="modal-box" style="max-width: 620px;">
       <div class="modal-header">
-        <div class="modal-title">Updates &amp; Patch Notes</div>
+        <div class="modal-title">📜 Latest Update Notes</div>
         <button class="btn-close btn-close-modal">✕</button>
       </div>
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
-        <h4 style="color:#2ecc71;">Gear Audit, Substat Picker QoL &amp; Hall of Fame Update:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
-          <li><b>🎛️ Streamlined Item &amp; Pet Editor:</b> Replaced the 13-field substat grid in both <b>Calibration</b> and <b>Storage</b> modals with 2 clean Base HP / Base DMG inputs and 2 mutually-exclusive substat dropdown rows (pure stat names + numeric input with mobile decimal keypad), plus a <b>🗑️ Clear</b> button in Calibration.</li>
-          <li><b>🔍 Forge Gear Audit Toggle (Slots 1–8):</b> Enable <b>🔍 GEAR AUDIT</b> in the Forge Items header to highlight <code>%</code> substats as <b style="color:#2ecc71;">Good (&ge;80%)</b>, <b style="color:#f1c40f;">Low Roll (&lt;80%)</b>, or <b style="color:#ff7675;">Replace (Off-Build / Excess)</b> purely against your selected Target Build's 24-slot plan, complete with a ranked <b>Forge Reforge Guide</b> showing exact distinct target stat pairs to roll on each slot.</li>
-          <li><b>🏆 Hall of Fame:</b> Added a compact bottom-left <b>HALL OF FAME</b> button honoring contributors who helped shape the optimizer.</li>
-        </ul>
-        <h4 style="color:#f39c12;">Ascension Prep Calculator &amp; Engine Polish Update:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
-          <li><b>🌟 Added Ascension Calculator (Mounts, Pets &amp; Forge):</b> Launch via <b>🌟 ASCENSION</b> beside Build Advisor, Storage Optimizer, and Tech Tree to compute exact <b>Clock Winders</b>, <b>Eggshells</b>, <b>Coins</b>, Upgrade Time, and Hammer Gold yield needed to skip cleanly to any Rarity (20% threshold) or Forge Era right after ascending.</li>
-          <li><b>🌳 Live Player Tech Tree Integration:</b> Automatically applies your <code>MountSummonCost</code>, <code>ExtraMountChance</code>, <code>ExtraEggChance</code>, <code>ForgeUpgradeCost</code>, <code>ForgeTimerSpeed</code>, <code>EquipmentSellPrice</code>, and <code>FreeForgeChance</code> bonuses using the exact expected pull ratio (<code>ceil(pulls ÷ (1 + Extra%))</code>) with a fully reconciled breakdown and live surplus/deficit tracking.</li>
-          <li><b>🔧 Accuracy &amp; Quality Fixes:</b> Enforced the <code>50%</code> per-item Melee DMG cap in core stats, synced benchmarks with the 14-tier tick engine, fixed Quick Swap Item Quality scoring and Mira anti-crit weighting, and updated the System Manual.</li>
-        </ul>
-        <h4 style="color:#2ecc71;">Player Tech Tree Optimizer Update:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
-          <li><b>🌳 Full-Page Vertical Tech Tree (Tiers 1–5, 235 Nodes):</b> Redesigned as a spacious full-page workspace launched from beside <b>🧭 BUILD ADVISOR</b> and <b>⚡ STORAGE OPTIMIZER</b>, featuring top branch switching (<b>Forge</b> 50, <b>Power</b> 100, <b>Skills, Pets &amp; Tech</b> 85), custom icon badges, orthogonal pipe connectors, red-bordered <code>Max</code> nodes, red Tech Potion icons, and a sticky bottom Node Inspector bar.</li>
-          <li><b>🟢 Green Path F2P Optimizer (Zero Gems):</b> Computes optimal cross-branch upgrade paths for <b>Pet Asc</b>, <b>Mount Asc</b>, <b>Forge Asc</b>, or <b>Combat Power</b>, strictly enforcing <code>ALL parents &ge; 1/5</code> with Tier quick-fill (<code>0</code>, <code>1/5</code>, <code>Max</code>) and Tree JSON backup/restore.</li>
-          <li><b>⚔️ Melee DMG Cap Fix:</b> Updated the per-roll <b>Melee DMG</b> cap to <b>50%</b> across Slot Saturation, item calibration, and optimizer scoring.</li>
-          <li><b>🌐 English Standardization &amp; Footer:</b> Unified all build names (<code>Melee Flex Hybrid (Max DPS)</code> with automatic migration), updated Info &amp; Updates, and added subtle footer attribution.</li>
-        </ul>
-        <h4 style="color:#f1c40f;">Attack Speed Breakpoints Update:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 10px;">
-          <li><b>Updated Tick Engine Breakpoints:</b> Updated all 14 AS tiers from <code>+0.0% (1.7s / 17 ticks)</code> down to <code>+400.1% (0.4s / 4 ticks)</code>, including key tiers <code>+200.1% -&gt; 0.6s</code> and <code>+275.1% -&gt; 0.5s</code>.</li>
-        </ul>
-        <h4 style="color:#1abc9c;">Build Advisor &amp; Tira Update:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px;">
-          <li><b>🧭 Build Advisor:</b> Separate panel analyzing all your Storage Mounts &amp; Pets (ignoring your 8 Forge items) to determine the best endgame build &amp; fairy to invest in, complete with ranking &amp; Forge checklist.</li>
-          <li><b>Fairy Tira Added:</b> Scales from 5.5% (+0.5%/lvl) up to +15.0% Damage per 10% Health at Level 20.</li>
-          <li><b>New Target Builds:</b> Added Lora Crit Nuke, Ranged Flex (Mira/Lora), Melee Flex Hybrid (Max DPS), Melee Anti-Mira (Full MD), Melee Anti-Mira (MD + DC), and Melee Tira Bruiser (MD + HP + DC).</li>
-        </ul>
-        <h4 style="color:#e67e22; margin-top: 10px;">Fairies &amp; UI Updates:</h4>
-        <ul style="padding-left: 20px; margin-top: 4px;">
-          <li><b>Fairy Selection:</b> Lora, Mira, Tira (all capped at lvl 20) + None.</li>
-          <li><b>Slot Saturation Match:</b> % Optimal Build Match evaluates target slot saturation rather than raw DPS multiplier ratios.</li>
-          <li><b>Clean Start:</b> Removed default placeholder gear for new users.</li>
+        <div class="patch-notes-version">Forge Godroll Lock, Unified Simulate Swap &amp; 5+3 Grid Update</div>
+        <ul class="patch-notes-list">
+          <li class="patch-item patch-new">
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🔒 Forge Slot Locking &amp; Remaining Target Pool</b></div>
+            <div>Added a lock toggle button in the bottom-right corner of every equipped Forge slot (<code>S1–S8</code>). Locked pieces subtract their 2 substats by slot count from your 24-slot Target Build pool and display a live <b>Remaining Target Pool</b> bar showing what you still need to craft.</div>
+          </li>
+          <li class="patch-item patch-new">
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>💎 Long-Term Godroll Detector (&ge;95% Avg)</b></div>
+            <div>When simulating a Forge drop (<code>S1–S8</code>), items with 2 matching Target Build substats averaging <b>&ge;95%</b> are highlighted as <b>Long-Term Godrolls</b> with 1-click <b>🔒 Equip &amp; Lock</b> — even if they temporarily reduce DPS or Lifesteal. Strictly rejects lower Rarity drops and Base HP/DMG drops over <code>15%</code>, checks Storage pet swaps that free target quota, warns against no-duplicate slot deadlocks, and shows which unlocked slots gain swap freedom.</div>
+          </li>
+          <li class="patch-item patch-new">
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>💎 GODROLL Badge &amp; Storage Tip in Gear Audit</b></div>
+            <div>Gear Audit now marks matching <code>&ge;95%</code> Forge pairs with a dedicated <b>💎 GODROLL</b> badge, suggests locking unlocked Godrolls in 1 click, and surfaces a <b>Storage Tip</b> whenever a Mount &amp; Pet combo in Storage fits your Target Build better.</div>
+          </li>
+          <li class="patch-item patch-new">
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>📜 Auto-Popup Patch Notes</b></div>
+            <div>Update Notes now appear automatically on page load so no changes are missed, with a checkbox below to silence them until the next release.</div>
+          </li>
+          <li class="patch-item patch-changed">
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>⚡ Unified "Simulate Swap" with StorageSim</b></div>
+            <div>Merged <i>Quick Swap</i> and <i>Simulate with Storage</i> into a single <b>⚡ Simulate Swap</b> button that automatically evaluates Storage Mount &amp; Pet combinations, displays Safe vs Glass-Cannon verdicts, Immediate Quality Score, and Long-Term Godroll Lock recommendations in one streamlined 3-button Calibration footer.</div>
+          </li>
+          <li class="patch-item patch-changed">
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>📐 Forge Equipment 5 + 3 Grid Layout</b></div>
+            <div>Rearranged Forge slots on desktop into a <b>5 + 3</b> layout (<code>S1–S5</code> top row, <code>S6–S8</code> bottom row with empty space on the right) while keeping Mount &amp; Pets layout unchanged.</div>
+          </li>
+          <li class="patch-item patch-changed">
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>🔍 Gear Audit Quota Priority &amp; System Manual</b></div>
+            <div>Gear Audit now reserves Target Build slots in priority order: <b>Mount &amp; Pets ➔ Locked Forge ➔ Unlocked Forge</b>, excluding valid locked pieces from Reforge Priority. Updated the <b>ℹ️ INFO</b> System Manual to reflect all new mechanics.</div>
+          </li>
+          <li class="patch-item patch-removed">
+            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Separate "Quick Swap" Button</b></div>
+            <div>Removed the redundant separate Quick Swap button from the Calibration modal footer now that <b>⚡ Simulate Swap</b> covers both quick comparisons and full Storage optimization.</div>
+          </li>
+          <li class="patch-item patch-removed">
+            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Older Patch History Entries</b></div>
+            <div>Cleared older historical release entries from this window so Update Notes strictly display what changed since the previous version.</div>
+          </li>
         </ul>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer notes-modal-footer">
+        <label class="notes-dismiss-label">
+          <input type="checkbox" id="chk-dismiss-notes">
+          <span>Don't show again for this version</span>
+        </label>
         <button class="btn-secondary btn-close-modal">Close</button>
       </div>
     </div>
@@ -870,8 +878,8 @@
     </div>
   </div>
 
-  <script src="app.js?v=22"></script>
-  <script src="tech_tree.js?v=22"></script>
-  <script src="ascension.js?v=22"></script>
+  <script src="app.js?v=23"></script>
+  <script src="tech_tree.js?v=23"></script>
+  <script src="ascension.js?v=23"></script>
 </body>
 </html>
