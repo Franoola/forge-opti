@@ -271,7 +271,7 @@ let activeRiskStorageCombo = null;
 
 function parseMetricValue(valStr) {
   if (!valStr) return 0.0;
-  const s = String(valStr).trim().toLowerCase();
+  const s = String(valStr).trim().toLowerCase().replace(',', '.');
   if (!s || s === '0') return 0.0;
   try {
     if (s.endsWith('m')) {
@@ -1427,7 +1427,9 @@ function populateSubstatSelects(prefix) {
   }).join("");
   for (const idx of [1, 2]) {
     const sel = document.getElementById(`sel-${prefix}-sub-${idx}`);
-    if (sel) sel.innerHTML = optsHtml;
+    if (sel && sel.options.length < SUBSTAT_OPTION_ORDER.length + 1) {
+      sel.innerHTML = optsHtml;
+    }
   }
 }
 
@@ -1467,7 +1469,8 @@ function bindSubstatPairListeners(prefix) {
   populateSubstatSelects(prefix);
   for (const idx of [1, 2]) {
     const sel = document.getElementById(`sel-${prefix}-sub-${idx}`);
-    if (sel) {
+    if (sel && sel.dataset.bound !== '1') {
+      sel.dataset.bound = '1';
       sel.addEventListener('change', () => syncSubstatPairControls(prefix));
     }
   }
@@ -1475,6 +1478,7 @@ function bindSubstatPairListeners(prefix) {
 }
 
 function setSubstatPairFromCleanStr(prefix, cleanStr) {
+  bindSubstatPairListeners(prefix);
   const sel1 = document.getElementById(`sel-${prefix}-sub-1`);
   const sel2 = document.getElementById(`sel-${prefix}-sub-2`);
   const inp1 = document.getElementById(`inp-${prefix}-sub-1`);
@@ -1522,7 +1526,7 @@ function readSubstatPairTokens(prefix) {
     if (!sel || !inp) continue;
     const tag = sel.value;
     if (!tag || STAT_NAMES[tag] === undefined || seen.has(tag)) continue;
-    const v = parseFloat(inp.value);
+    const v = parseFloat(String(inp.value).replace(',', '.'));
     if (!isNaN(v) && v > 0) {
       seen.add(tag);
       tokens.push(`${v}${tag}`);
@@ -3229,7 +3233,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Register PWA Service Worker if supported
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(err => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      reg.update().catch(() => {});
+    }).catch(err => {
       console.log('SW registration error:', err);
     });
   }

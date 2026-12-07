@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#181820">
   <title>Forge Master Optimizer (Web & Mobile)</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=22">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
 </head>
 <body>
@@ -251,7 +251,22 @@
           <div class="substat-row">
             <div class="field-group">
               <label for="sel-calib-sub-1">Substat 1</label>
-              <select id="sel-calib-sub-1" class="substat-select"></select>
+              <select id="sel-calib-sub-1" class="substat-select">
+                <option value="">— None —</option>
+                <option value="cc">Crit Chance</option>
+                <option value="cd">Crit Damage</option>
+                <option value="as">Attack Speed</option>
+                <option value="md">Melee DMG</option>
+                <option value="rd">Ranged DMG</option>
+                <option value="dmg">Damage %</option>
+                <option value="sd">Skill Damage</option>
+                <option value="dc">Double Chance</option>
+                <option value="ls">Lifesteal</option>
+                <option value="bc">Block Chance</option>
+                <option value="hr">HP Regen</option>
+                <option value="scd">Skill CD</option>
+                <option value="hp">Health %</option>
+              </select>
             </div>
             <div class="field-group">
               <label for="inp-calib-sub-1">Value (%)</label>
@@ -261,7 +276,22 @@
           <div class="substat-row">
             <div class="field-group">
               <label for="sel-calib-sub-2">Substat 2</label>
-              <select id="sel-calib-sub-2" class="substat-select"></select>
+              <select id="sel-calib-sub-2" class="substat-select">
+                <option value="">— None —</option>
+                <option value="cc">Crit Chance</option>
+                <option value="cd">Crit Damage</option>
+                <option value="as">Attack Speed</option>
+                <option value="md">Melee DMG</option>
+                <option value="rd">Ranged DMG</option>
+                <option value="dmg">Damage %</option>
+                <option value="sd">Skill Damage</option>
+                <option value="dc">Double Chance</option>
+                <option value="ls">Lifesteal</option>
+                <option value="bc">Block Chance</option>
+                <option value="hr">HP Regen</option>
+                <option value="scd">Skill CD</option>
+                <option value="hp">Health %</option>
+              </select>
             </div>
             <div class="field-group">
               <label for="inp-calib-sub-2">Value (%)</label>
@@ -273,11 +303,11 @@
         <div id="sim-swap-result"></div>
 
       </div>
-      <div class="modal-footer">
-        <button id="btn-clear-calib" class="btn-clear-slot" title="Clear all stats in this slot">🗑️ Clear</button>
-        <button id="btn-sim-swap" class="btn-sim" title="Quick swap comparison with current equipped pets">📊 Quick Swap</button>
-        <button id="btn-sim-storage" class="btn-purple" title="Full simulation with storage mounts & pets optimization">⚡ Simulate with Storage</button>
-        <button id="btn-save-calib" class="btn-primary">💾 Save to Build</button>
+      <div class="modal-footer calib-modal-footer">
+        <button id="btn-sim-swap" class="btn-sim calib-footer-btn" title="Quick swap comparison with current equipped pets">📊 Quick Swap</button>
+        <button id="btn-sim-storage" class="btn-purple calib-footer-btn" title="Full simulation with storage mounts & pets optimization">⚡ Simulate with Storage</button>
+        <button id="btn-clear-calib" class="btn-clear-slot calib-footer-btn" title="Clear all stats in this slot"><svg class="btn-x-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg> Clear</button>
+        <button id="btn-save-calib" class="btn-primary calib-footer-btn">💾 Save to Build</button>
       </div>
     </div>
   </div>
@@ -556,7 +586,22 @@
           <div class="substat-row">
             <div class="field-group">
               <label for="sel-storage-sub-1">Substat 1</label>
-              <select id="sel-storage-sub-1" class="substat-select"></select>
+              <select id="sel-storage-sub-1" class="substat-select">
+                <option value="">— None —</option>
+                <option value="cc">Crit Chance</option>
+                <option value="cd">Crit Damage</option>
+                <option value="as">Attack Speed</option>
+                <option value="md">Melee DMG</option>
+                <option value="rd">Ranged DMG</option>
+                <option value="dmg">Damage %</option>
+                <option value="sd">Skill Damage</option>
+                <option value="dc">Double Chance</option>
+                <option value="ls">Lifesteal</option>
+                <option value="bc">Block Chance</option>
+                <option value="hr">HP Regen</option>
+                <option value="scd">Skill CD</option>
+                <option value="hp">Health %</option>
+              </select>
             </div>
             <div class="field-group">
               <label for="inp-storage-sub-1">Value (%)</label>
@@ -566,7 +611,22 @@
           <div class="substat-row">
             <div class="field-group">
               <label for="sel-storage-sub-2">Substat 2</label>
-              <select id="sel-storage-sub-2" class="substat-select"></select>
+              <select id="sel-storage-sub-2" class="substat-select">
+                <option value="">— None —</option>
+                <option value="cc">Crit Chance</option>
+                <option value="cd">Crit Damage</option>
+                <option value="as">Attack Speed</option>
+                <option value="md">Melee DMG</option>
+                <option value="rd">Ranged DMG</option>
+                <option value="dmg">Damage %</option>
+                <option value="sd">Skill Damage</option>
+                <option value="dc">Double Chance</option>
+                <option value="ls">Lifesteal</option>
+                <option value="bc">Block Chance</option>
+                <option value="hr">HP Regen</option>
+                <option value="scd">Skill CD</option>
+                <option value="hp">Health %</option>
+              </select>
             </div>
             <div class="field-group">
               <label for="inp-storage-sub-2">Value (%)</label>
@@ -802,8 +862,8 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
-  <script src="tech_tree.js"></script>
-  <script src="ascension.js"></script>
+  <script src="app.js?v=22"></script>
+  <script src="tech_tree.js?v=22"></script>
+  <script src="ascension.js?v=22"></script>
 </body>
 </html>

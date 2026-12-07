@@ -1,11 +1,11 @@
-const CACHE_NAME = 'fm-opti-v21';
+const CACHE_NAME = 'fm-opti-v22';
 const ASSETS = [
   './',
   './index.html',
-  './style.css',
-  './app.js',
-  './tech_tree.js',
-  './ascension.js',
+  './style.css?v=22',
+  './app.js?v=22',
+  './tech_tree.js?v=22',
+  './ascension.js?v=22',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -30,7 +30,20 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.match(e.request).then((res) => res || fetch(e.request).catch(() => caches.match('./index.html')))
+    fetch(e.request)
+      .then((networkRes) => {
+        if (networkRes && networkRes.status === 200 && networkRes.type === 'basic') {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+        }
+        return networkRes;
+      })
+      .catch(() =>
+        caches.match(e.request).then((cached) =>
+          cached || caches.match(e.request, { ignoreSearch: true }) || caches.match('./index.html')
+        )
+      )
   );
 });
