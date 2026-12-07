@@ -704,6 +704,47 @@ select:focus, input:focus, textarea:focus {
   gap: 8px;
 }
 
+.substats-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.substat-row {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.substat-val-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-clear-slot {
+  background: rgba(231, 76, 60, 0.14);
+  color: #ff7675;
+  border: 1px solid rgba(231, 76, 60, 0.45);
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  margin-right: auto;
+  transition: all 0.2s ease;
+}
+
+.btn-clear-slot:hover {
+  background: rgba(231, 76, 60, 0.28);
+  border-color: #e74c3c;
+  color: #ffffff;
+}
+
 /* Storage List Items */
 .storage-scroll-box {
   background: #121217;

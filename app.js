@@ -1417,6 +1417,136 @@ function renderSlotButton(idx, slotAudit = null) {
 let currentCalibrationSlot = null;
 let currentStorageItem = null;
 
+const SUBSTAT_OPTION_ORDER = [
+  'cc', 'cd', 'as', 'md', 'rd', 'dmg', 'sd', 'dc', 'ls', 'bc', 'hr', 'scd', 'hp'
+];
+
+function populateSubstatSelects(prefix) {
+  const optsHtml = `<option value="">— None —</option>` + SUBSTAT_OPTION_ORDER.map(tag => {
+    return `<option value="${tag}">${STAT_NAMES[tag]}</option>`;
+  }).join("");
+  for (const idx of [1, 2]) {
+    const sel = document.getElementById(`sel-${prefix}-sub-${idx}`);
+    if (sel) sel.innerHTML = optsHtml;
+  }
+}
+
+function syncSubstatPairControls(prefix) {
+  const sel1 = document.getElementById(`sel-${prefix}-sub-1`);
+  const sel2 = document.getElementById(`sel-${prefix}-sub-2`);
+  const inp1 = document.getElementById(`inp-${prefix}-sub-1`);
+  const inp2 = document.getElementById(`inp-${prefix}-sub-2`);
+  if (!sel1 || !sel2 || !inp1 || !inp2) return;
+
+  const v1 = sel1.value;
+  const v2 = sel2.value;
+
+  Array.from(sel1.options).forEach(opt => {
+    opt.disabled = !!(opt.value && opt.value === v2 && opt.value !== v1);
+  });
+  Array.from(sel2.options).forEach(opt => {
+    opt.disabled = !!(opt.value && opt.value === v1 && opt.value !== v2);
+  });
+
+  if (!v1) {
+    inp1.value = "";
+    inp1.disabled = true;
+  } else {
+    inp1.disabled = false;
+  }
+
+  if (!v2) {
+    inp2.value = "";
+    inp2.disabled = true;
+  } else {
+    inp2.disabled = false;
+  }
+}
+
+function bindSubstatPairListeners(prefix) {
+  populateSubstatSelects(prefix);
+  for (const idx of [1, 2]) {
+    const sel = document.getElementById(`sel-${prefix}-sub-${idx}`);
+    if (sel) {
+      sel.addEventListener('change', () => syncSubstatPairControls(prefix));
+    }
+  }
+  syncSubstatPairControls(prefix);
+}
+
+function setSubstatPairFromCleanStr(prefix, cleanStr) {
+  const sel1 = document.getElementById(`sel-${prefix}-sub-1`);
+  const sel2 = document.getElementById(`sel-${prefix}-sub-2`);
+  const inp1 = document.getElementById(`inp-${prefix}-sub-1`);
+  const inp2 = document.getElementById(`inp-${prefix}-sub-2`);
+
+  if (sel1) sel1.value = "";
+  if (sel2) sel2.value = "";
+  if (inp1) inp1.value = "";
+  if (inp2) inp2.value = "";
+
+  const found = [];
+  const seen = new Set();
+  if (cleanStr) {
+    const parts = cleanStr.split(",").map(p => p.trim());
+    for (const p of parts) {
+      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+      if (!m) continue;
+      const val = parseFloat(m[1]);
+      const tag = m[2];
+      if (STAT_NAMES[tag] !== undefined && !seen.has(tag)) {
+        seen.add(tag);
+        found.push({ tag, val });
+        if (found.length >= 2) break;
+      }
+    }
+  }
+
+  if (found[0] && sel1 && inp1) {
+    sel1.value = found[0].tag;
+    inp1.value = String(found[0].val);
+  }
+  if (found[1] && sel2 && inp2) {
+    sel2.value = found[1].tag;
+    inp2.value = String(found[1].val);
+  }
+  syncSubstatPairControls(prefix);
+}
+
+function readSubstatPairTokens(prefix) {
+  const tokens = [];
+  const seen = new Set();
+  for (const idx of [1, 2]) {
+    const sel = document.getElementById(`sel-${prefix}-sub-${idx}`);
+    const inp = document.getElementById(`inp-${prefix}-sub-${idx}`);
+    if (!sel || !inp) continue;
+    const tag = sel.value;
+    if (!tag || STAT_NAMES[tag] === undefined || seen.has(tag)) continue;
+    const v = parseFloat(inp.value);
+    if (!isNaN(v) && v > 0) {
+      seen.add(tag);
+      tokens.push(`${v}${tag}`);
+    }
+  }
+  return tokens;
+}
+
+function clearCalibrationForm() {
+  document.getElementById('inp-calib-h').value = "";
+  document.getElementById('inp-calib-d').value = "";
+  const sel1 = document.getElementById('sel-calib-sub-1');
+  const sel2 = document.getElementById('sel-calib-sub-2');
+  const inp1 = document.getElementById('inp-calib-sub-1');
+  const inp2 = document.getElementById('inp-calib-sub-2');
+  if (sel1) sel1.value = "";
+  if (sel2) sel2.value = "";
+  if (inp1) inp1.value = "";
+  if (inp2) inp2.value = "";
+  syncSubstatPairControls('calib');
+  const simRes = document.getElementById('sim-swap-result');
+  if (simRes) simRes.innerHTML = "";
+}
+
 function openCalibrationModal(idx) {
   currentCalibrationSlot = idx;
   const modal = document.getElementById('calibration-modal');
@@ -1459,10 +1589,11 @@ function openCalibrationModal(idx) {
 
   setWeaponButtonActive(loadedWeapon || "R");
 
-  // Clear all input fields
-  document.querySelectorAll('.calib-input').forEach(inp => inp.value = "");
+  // Reset Base HP & Base DMG fields
+  document.getElementById('inp-calib-h').value = "";
+  document.getElementById('inp-calib-d').value = "";
 
-  // Populate inputs
+  // Populate Base HP & Base DMG
   const parts = cleanStr.split(",").map(p => p.trim());
   for (const p of parts) {
     const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
@@ -1475,12 +1606,12 @@ function openCalibrationModal(idx) {
       } else if (['d', 'kd'].includes(tag)) {
         const mult = tag === 'kd' ? 1000.0 : 1.0;
         document.getElementById('inp-calib-d').value = formatMetricValue(val * mult);
-      } else {
-        const inp = document.getElementById(`inp-calib-${tag}`);
-        if (inp) inp.value = String(val);
       }
     }
   }
+
+  // Populate Substat 1 & 2 dropdowns + values
+  setSubstatPairFromCleanStr('calib', cleanStr);
 
   document.getElementById('sim-swap-result').innerHTML = "";
   modal.classList.remove('hidden');
@@ -1499,6 +1630,14 @@ function setWeaponButtonActive(type) {
 }
 
 function constructItemStringFromCalibrationForm(isWeapon, isHybrid) {
+  const hVal = parseMetricValue(document.getElementById('inp-calib-h').value);
+  const dVal = parseMetricValue(document.getElementById('inp-calib-d').value);
+  const substatTokens = readSubstatPairTokens('calib');
+
+  if (hVal <= 0 && dVal <= 0 && substatTokens.length === 0) {
+    return "";
+  }
+
   const parts = [];
   if (isWeapon) {
     const isMelee = document.getElementById('btn-wp-m').classList.contains('active-melee');
@@ -1510,21 +1649,9 @@ function constructItemStringFromCalibrationForm(isWeapon, isHybrid) {
     parts.push(rarity);
   }
 
-  const hVal = parseMetricValue(document.getElementById('inp-calib-h').value);
   if (hVal > 0) parts.push(`${Math.round(hVal)}h`);
-
-  const dVal = parseMetricValue(document.getElementById('inp-calib-d').value);
   if (dVal > 0) parts.push(`${Math.round(dVal)}d`);
-
-  for (const tag in STAT_NAMES) {
-    const inp = document.getElementById(`inp-calib-${tag}`);
-    if (inp) {
-      const v = parseFloat(inp.value);
-      if (!isNaN(v) && v > 0) {
-        parts.push(`${v}${tag}`);
-      }
-    }
-  }
+  parts.push(...substatTokens);
 
   return parts.join(", ");
 }
@@ -2027,8 +2154,9 @@ function openStorageItemEdit(idx, isMount) {
   const itemType = isMount ? "Mount" : "Pet";
   document.getElementById('storage-item-modal-title').textContent = `${isEdit ? "Edit" : "Add"} ${itemType}`;
 
-  // Reset inputs
-  document.querySelectorAll('.storage-input').forEach(inp => inp.value = "");
+  // Reset Base HP & Base DMG inputs
+  document.getElementById('inp-storage-h').value = "";
+  document.getElementById('inp-storage-d').value = "";
 
   // Populate pet rarities
   const raritySelect = document.getElementById('storage-rarity-select');
@@ -2038,9 +2166,11 @@ function openStorageItemEdit(idx, isMount) {
   }).join("");
   raritySelect.value = "Common";
 
+  let loadedCleanStr = "";
   if (isEdit) {
     const raw = isMount ? appState.mount_storage[idx] : appState.pet_storage[idx];
     const { rarity: loadedRarity, cleanStr } = parseItemRarity(raw || "", false);
+    loadedCleanStr = cleanStr;
     if (loadedRarity && PET_RARITIES[loadedRarity]) {
       raritySelect.value = loadedRarity;
     }
@@ -2056,14 +2186,12 @@ function openStorageItemEdit(idx, isMount) {
         } else if (['d', 'kd'].includes(tag)) {
           const mult = tag === 'kd' ? 1000.0 : 1.0;
           document.getElementById('inp-storage-d').value = formatMetricValue(val * mult);
-        } else {
-          const inp = document.getElementById(`inp-storage-${tag}`);
-          if (inp) inp.value = String(val);
         }
       }
     }
   }
 
+  setSubstatPairFromCleanStr('storage', loadedCleanStr);
   document.getElementById('storage-item-modal').classList.remove('hidden');
 }
 
@@ -2080,13 +2208,7 @@ function saveStorageItem() {
   const dVal = parseMetricValue(document.getElementById('inp-storage-d').value);
   if (dVal > 0) parts.push(`${Math.round(dVal)}d`);
 
-  for (const tag in STAT_NAMES) {
-    const inp = document.getElementById(`inp-storage-${tag}`);
-    if (inp) {
-      const v = parseFloat(inp.value);
-      if (!isNaN(v) && v > 0) parts.push(`${v}${tag}`);
-    }
-  }
+  parts.push(...readSubstatPairTokens('storage'));
 
   const itemStr = parts.join(", ");
   if (currentStorageItem.isMount) {
@@ -3012,11 +3134,17 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Initialize 2-dropdown substat pickers for Calibration & Storage modals
+  bindSubstatPairListeners('calib');
+  bindSubstatPairListeners('storage');
+
   // Weapon toggle buttons in modal
   document.getElementById('btn-wp-m').addEventListener('click', () => setWeaponButtonActive('M'));
   document.getElementById('btn-wp-r').addEventListener('click', () => setWeaponButtonActive('R'));
 
   // Calibration buttons
+  const btnClearCalib = document.getElementById('btn-clear-calib');
+  if (btnClearCalib) btnClearCalib.addEventListener('click', clearCalibrationForm);
   document.getElementById('btn-sim-swap').addEventListener('click', runMarginalSimulation);
   document.getElementById('btn-sim-storage').addEventListener('click', runSimulationWithStorage);
   document.getElementById('btn-save-calib').addEventListener('click', saveCalibrationToBuild);
