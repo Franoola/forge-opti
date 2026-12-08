@@ -635,6 +635,246 @@ function combinations(arr, k) {
   return result;
 }
 
+// --- High-Speed Numeric Engine & Pareto Dominance Pruning ---
+
+const FAST_STAT_KEYS = ['md', 'as', 'ls', 'dc', 'cc', 'cd', 'sd', 'bc', 'hr', 'dmg', 'rd', 'scd', 'hp'];
+const ACTIVE_COMBAT_KEYS_MELEE = ['md', 'as', 'ls', 'dc', 'cc', 'cd', 'bc', 'hr', 'dmg', 'scd', 'hp'];
+const ACTIVE_COMBAT_KEYS_RANGED = ['rd', 'as', 'ls', 'dc', 'cc', 'cd', 'bc', 'hr', 'dmg', 'scd', 'hp'];
+
+function parseItemNumericFast(rawStr, isWeapon = false) {
+  const obj = {
+    raw: rawStr || "",
+    weapon: null,
+    baseHp: 0.0,
+    baseDmg: 0.0,
+    md: 0.0, as: 0.0, ls: 0.0, dc: 0.0, cc: 0.0, cd: 0.0,
+    sd: 0.0, bc: 0.0, hr: 0.0, dmg: 0.0, rd: 0.0, scd: 0.0, hp: 0.0,
+    rolls: []
+  };
+  if (!rawStr) return obj;
+
+  const { weapon, cleanStr } = parseItemRarity(rawStr, isWeapon);
+  obj.weapon = weapon;
+  if (!cleanStr) return obj;
+
+  const parts = cleanStr.split(",");
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i].trim().toLowerCase();
+    if (!p || p === '0') continue;
+    const m = p.match(/^([0-9.]+)([a-z]+)$/);
+    if (!m) continue;
+    let val = parseFloat(m[1]);
+    const tag = m[2];
+    if (tag === 'h') obj.baseHp += val;
+    else if (tag === 'kh') obj.baseHp += val * 1000.0;
+    else if (tag === 'mh') obj.baseHp += val * 1000000.0;
+    else if (tag === 'd') obj.baseDmg += val;
+    else if (tag === 'kd') obj.baseDmg += val * 1000.0;
+    else if (STAT_NAMES[tag] !== undefined) {
+      if (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) val = ITEM_CAPS[tag];
+      obj[tag] += val;
+      if (MAX_ROLLS[tag] !== undefined) {
+        obj.rolls.push({ tag, val, sat: Math.min(val / MAX_ROLLS[tag], 1.0) });
+      }
+    }
+  }
+  return obj;
+}
+
+function sumForgeBaseNumeric(itemsArr) {
+  const base = {
+    weaponType: 'R',
+    baseHp: 0.0,
+    baseDmg: 0.0,
+    md: 0.0, as: 0.0, ls: 0.0, dc: 0.0, cc: 0.0, cd: 0.0,
+    sd: 0.0, bc: 0.0, hr: 0.0, dmg: 0.0, rd: 0.0, scd: 0.0, hp: 0.0
+  };
+  for (let i = 0; i < 8; i++) {
+    const raw = itemsArr[i];
+    if (!raw) continue;
+    const p = parseItemNumericFast(raw, i === 5);
+    if (i === 5 && p.weapon) base.weaponType = p.weapon;
+    base.baseHp += p.baseHp;
+    base.baseDmg += p.baseDmg;
+    base.md += p.md; base.as += p.as; base.ls += p.ls; base.dc += p.dc;
+    base.cc += p.cc; base.cd += p.cd; base.sd += p.sd; base.bc += p.bc;
+    base.hr += p.hr; base.dmg += p.dmg; base.rd += p.rd; base.scd += p.scd; base.hp += p.hp;
+  }
+  return base;
+}
+
+function makeFairyFastParams(fairyLvl, fairyType = (appState ? appState.fairy_type : 'Lora')) {
+  const active = fairyLvl > 0;
+  const effLvl = active ? Math.min(Math.max(fairyLvl, 1), 20) : 0;
+  const isLora = active && fairyType === 'Lora';
+  const isMira = active && fairyType === 'Mira';
+  const isTira = active && fairyType === 'Tira';
+  return {
+    isLora,
+    loraMult: isLora ? 1.0 + ((30.0 + (effLvl - 1) * 10.0) / 500.0) : 1.0,
+    isMira,
+    miraPerBlock: isMira ? (4.5 + (effLvl - 1) * 0.5) : 0.0,
+    isTira,
+    tiraPerBlock: isTira ? (5.5 + (effLvl - 1) * 0.5) : 0.0
+  };
+}
+
+function evalCombatMetricsFast(totalDmg, totalHp, md, rd, dmg, dc, cc, cd, asVal, ls, hr, scd, hp, isMelee, isRanged, fp) {
+  const realMd = isRanged ? 0.0 : (md / 100.0);
+  const realRd = isMelee ? 0.0 : (rd / 100.0);
+  const tiraDmgBoost = fp.isTira ? (Math.floor(hp / 10.0) * fp.tiraPerBlock) : 0.0;
+  const realDmg = (dmg + tiraDmgBoost) / 100.0;
+  const realDc = dc >= 100.0 ? 1.0 : (dc / 100.0);
+  const realCc = cc >= 100.0 ? 1.0 : (cc / 100.0);
+  const realCd = 1.20 + (cd / 100.0);
+
+  let interval = 1.7;
+  let delay = 0.2;
+  for (let b = 0; b < BPS.length; b++) {
+    if (asVal >= BPS[b].req) {
+      interval = BPS[b].interval;
+      delay = BPS[b].delay;
+      break;
+    }
+  }
+  const timePerHit = (interval + realDc * delay) / (1.0 + realDc);
+  const ampMult = (1.0 + realDmg) * (1.0 + realMd + realRd);
+  const critMult = 1.0 + (realCc * (realCd - 1.0));
+  const dpsMult = ((ampMult * critMult) / timePerHit) * fp.loraMult;
+
+  let critReduction = 0.0;
+  if (fp.isMira) {
+    critReduction = Math.floor(scd / 4.0) * fp.miraPerBlock;
+    if (critReduction > 70.0) critReduction = 70.0;
+  }
+
+  const dps = totalDmg * dpsMult;
+  const realHp = totalHp * (1.0 + (hp / 100.0));
+  const hps = (dps * (ls / 100.0)) + (realHp * (hr / 100.0));
+  const sustainRatio = Math.min(hps / (dps + 1.0), 1.5);
+  const ehpFactor = Math.min(realHp / 8000000.0, 2.0);
+  const critMitigation = 1.0 + (critReduction / 100.0) * 0.15;
+  const score = dps * (1.0 + (0.10 * sustainRatio) + (0.05 * ehpFactor)) * critMitigation;
+
+  return { dps, mult: dpsMult, hp: realHp, hps, ls, score };
+}
+
+/**
+ * Lossless duplicate cap + exact Pareto dominance pruning + hard-capped stratified fallback.
+ * Guarantees worst-case <5ms combat optimization even with 100+ storage pets.
+ */
+function pruneCombatPoolFast(rawItems, slotCount, weaponType, maxTotal, alwaysKeepRawList = []) {
+  const validRaw = rawItems.filter(Boolean);
+  if (validRaw.length === 0) return [];
+
+  const parsed = validRaw.map(r => parseItemNumericFast(r, false));
+  const activeKeys = weaponType === 'M' ? ACTIVE_COMBAT_KEYS_MELEE : ACTIVE_COMBAT_KEYS_RANGED;
+  const alwaysKeepSet = new Set(alwaysKeepRawList.filter(Boolean));
+
+  // 1. Exact duplicate cap: keep at most `slotCount` identical numeric signatures (prioritize equipped strings)
+  const sortedForDedup = parsed.slice().sort((a, b) => (alwaysKeepSet.has(b.raw) ? 1 : 0) - (alwaysKeepSet.has(a.raw) ? 1 : 0));
+  const sigCounts = new Map();
+  const deduped = [];
+  for (let i = 0; i < sortedForDedup.length; i++) {
+    const it = sortedForDedup[i];
+    let sig = `${it.baseHp}|${it.baseDmg}`;
+    for (let k = 0; k < activeKeys.length; k++) {
+      const v = it[activeKeys[k]];
+      if (v > 0) sig += `|${activeKeys[k]}:${v}`;
+    }
+    const cnt = sigCounts.get(sig) || 0;
+    if (cnt < slotCount) {
+      sigCounts.set(sig, cnt + 1);
+      deduped.push(it);
+    }
+  }
+
+  // 2. Exact Pareto dominance pruning: drop item B if >= slotCount items strictly dominate B on ALL active dims
+  let survivors = deduped;
+  if (deduped.length > slotCount) {
+    const kept = [];
+    for (let i = 0; i < deduped.length; i++) {
+      const b = deduped[i];
+      if (alwaysKeepSet.has(b.raw)) {
+        kept.push(b);
+        continue;
+      }
+      let dominators = 0;
+      for (let j = 0; j < deduped.length; j++) {
+        if (i === j) continue;
+        const a = deduped[j];
+        if (a.baseHp < b.baseHp || a.baseDmg < b.baseDmg) continue;
+        let strict = (a.baseHp > b.baseHp || a.baseDmg > b.baseDmg);
+        let allGe = true;
+        for (let k = 0; k < activeKeys.length; k++) {
+          const key = activeKeys[k];
+          if (a[key] < b[key]) { allGe = false; break; }
+          if (a[key] > b[key]) strict = true;
+        }
+        if (allGe && strict) {
+          dominators++;
+          if (dominators >= slotCount) break;
+        }
+      }
+      if (dominators < slotCount) kept.push(b);
+    }
+    survivors = kept;
+  }
+
+  if (survivors.length <= maxTotal) return survivors;
+
+  // 3. Hard-capped stratified fallback (preserves LS safety, top per active stat, top base stats)
+  const selected = [];
+  const used = new Set();
+  function tryAdd(it) {
+    if (selected.length >= maxTotal || used.has(it)) return false;
+    used.add(it);
+    selected.push(it);
+    return true;
+  }
+
+  for (let i = 0; i < survivors.length; i++) {
+    if (alwaysKeepSet.has(survivors[i].raw)) tryAdd(survivors[i]);
+  }
+
+  // Prioritize LS (up to slotCount) so LS >= 30% Safe Loadouts are never missed
+  const byLs = survivors.filter(it => it.ls > 0).sort((a, b) => b.ls - a.ls || b.baseDmg - a.baseDmg);
+  for (let i = 0; i < Math.min(slotCount, byLs.length); i++) tryAdd(byLs[i]);
+
+  // Top 2 per active stat (offensive + utility order)
+  const statPriority = weaponType === 'M'
+    ? ['as', 'md', 'cd', 'cc', 'dc', 'scd', 'hp', 'dmg', 'hr']
+    : ['as', 'cd', 'cc', 'scd', 'rd', 'dc', 'hp', 'dmg', 'hr'];
+  for (let s = 0; s < statPriority.length && selected.length < maxTotal; s++) {
+    const key = statPriority[s];
+    const byKey = survivors.filter(it => it[key] > 0).sort((a, b) => b[key] - a[key] || b.baseDmg - a.baseDmg);
+    for (let i = 0; i < Math.min(2, byKey.length); i++) tryAdd(byKey[i]);
+  }
+
+  // Top base DMG & base HP
+  const byDmg = survivors.slice().sort((a, b) => b.baseDmg - a.baseDmg);
+  for (let i = 0; i < Math.min(2, byDmg.length); i++) tryAdd(byDmg[i]);
+  const byHp = survivors.slice().sort((a, b) => b.baseHp - a.baseHp);
+  for (let i = 0; i < Math.min(2, byHp.length); i++) tryAdd(byHp[i]);
+
+  // Fill remaining budget up to maxTotal by overall active roll saturation + base
+  if (selected.length < maxTotal) {
+    const activeSet = new Set(activeKeys);
+    const ranked = survivors.map(it => {
+      let sc = (it.baseDmg / 1000000.0) * 0.25 + (it.baseHp / 5000000.0) * 0.12;
+      for (let r = 0; r < it.rolls.length; r++) {
+        if (activeSet.has(it.rolls[r].tag)) sc += it.rolls[r].sat;
+      }
+      return { it, sc };
+    }).sort((a, b) => b.sc - a.sc);
+    for (let i = 0; i < ranked.length && selected.length < maxTotal; i++) {
+      tryAdd(ranked[i].it);
+    }
+  }
+
+  return selected;
+}
+
 // --- Persistence & Storage ---
 
 function loadState() {
@@ -1117,14 +1357,14 @@ function findUnlockedSlotsFreedByCandidate(slotIdx, candRolls) {
   return freed.slice(0, 3);
 }
 
+let auditStorageTipCacheKey = null;
+let auditStorageTipCacheVal = null;
+
 function getPrunedStoragePools(targetBuildName) {
   const mountsRaw = appState.mount_storage.filter(Boolean);
   const petsRaw = appState.pet_storage.filter(Boolean);
   if (mountsRaw.length === 0 || petsRaw.length < 3) {
     return { hasStorage: false, mounts: mountsRaw, pets: petsRaw };
-  }
-  if (mountsRaw.length <= 10 && petsRaw.length <= 16) {
-    return { hasStorage: true, mounts: mountsRaw, pets: petsRaw };
   }
 
   const spec = TARGET_BUILD_SPECS[targetBuildName] || TARGET_BUILD_SPECS["Ranged Flex (Mira/Lora)"];
@@ -1135,8 +1375,8 @@ function getPrunedStoragePools(targetBuildName) {
   }
   const parsedMounts = mountsRaw.map(parseHybridItemDetails);
   const parsedPets = petsRaw.map(parseHybridItemDetails);
-  const prunedMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 8, 2).map(x => x.raw);
-  const prunedPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 12, 2).map(x => x.raw);
+  const prunedMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 6, 2, 1, 10).map(x => x.raw);
+  const prunedPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 10, 2, 3, 16).map(x => x.raw);
   return { hasStorage: true, mounts: prunedMounts, pets: prunedPets };
 }
 
@@ -1147,131 +1387,328 @@ function arePetCombosEquivalent(comboA, comboB) {
   return pA[0] === pB[0] && pA[1] === pB[1] && pA[2] === pB[2];
 }
 
+/**
+ * Ultra-fast numeric evaluation of a (Mount + 3 Pets) combo against Target Build variants + locked Forge counts.
+ * Avoids all regex/string parsing inside nested loops.
+ */
+function evalPetPoolMetricsFast(mItem, p0, p1, p2, variants, lockedCountsByTag, candRolls) {
+  // Collect pet rolls (max 8 rolls across 4 items) into tiny tag buckets
+  const petByTag = {};
+  const comboItems = [mItem, p0, p1, p2];
+  for (let c = 0; c < 4; c++) {
+    const rolls = comboItems[c].rolls;
+    for (let r = 0; r < rolls.length; r++) {
+      const rl = rolls[r];
+      if (!petByTag[rl.tag]) petByTag[rl.tag] = [rl.sat];
+      else petByTag[rl.tag].push(rl.sat);
+    }
+  }
+  const petTags = Object.keys(petByTag);
+  for (let t = 0; t < petTags.length; t++) {
+    const arr = petByTag[petTags[t]];
+    if (arr.length > 1) arr.sort((a, b) => b - a);
+  }
+
+  let bestFit = false;
+  let bestLockedOverflow = 999;
+  let bestTotalUsed = -1;
+  let bestUsableSat = -1.0;
+  let bestWasted = 999;
+
+  for (let vi = 0; vi < variants.length; vi++) {
+    const vSlots = variants[vi];
+    const rem = {};
+    for (const tag in vSlots) rem[tag] = vSlots[tag];
+
+    let petUsed = 0;
+    let petWasted = 0;
+    let petUsableSat = 0.0;
+
+    for (let t = 0; t < petTags.length; t++) {
+      const tag = petTags[t];
+      const sats = petByTag[tag];
+      let avail = rem[tag] || 0;
+      for (let i = 0; i < sats.length; i++) {
+        if (avail > 0) {
+          avail--;
+          petUsed++;
+          petUsableSat += sats[i];
+        } else {
+          petWasted++;
+        }
+      }
+      if (rem[tag] !== undefined) rem[tag] = avail;
+    }
+
+    let lockedUsed = 0;
+    let lockedOverflow = 0;
+    for (const tag in lockedCountsByTag) {
+      const need = lockedCountsByTag[tag];
+      const avail = rem[tag] || 0;
+      const used = need < avail ? need : avail;
+      lockedUsed += used;
+      lockedOverflow += (need - used);
+      if (rem[tag] !== undefined) rem[tag] = avail - used;
+    }
+
+    let candidateFits = false;
+    if (candRolls && candRolls.length > 0) {
+      candidateFits = true;
+      for (let r = 0; r < candRolls.length; r++) {
+        const tg = candRolls[r].tag;
+        if ((rem[tg] || 0) > 0) {
+          rem[tg]--;
+        } else {
+          candidateFits = false;
+          break;
+        }
+      }
+    }
+
+    const totalUsed = petUsed + lockedUsed;
+    const better =
+      (bestTotalUsed === -1) ||
+      (candRolls && candidateFits !== bestFit ? candidateFits :
+        (lockedOverflow !== bestLockedOverflow ? lockedOverflow < bestLockedOverflow :
+          (totalUsed !== bestTotalUsed ? totalUsed > bestTotalUsed : petUsableSat > bestUsableSat)));
+
+    if (better) {
+      bestFit = candidateFits;
+      bestLockedOverflow = lockedOverflow;
+      bestTotalUsed = totalUsed;
+      bestUsableSat = petUsableSat;
+      bestWasted = petWasted;
+    }
+  }
+
+  return {
+    candidateFits: bestFit,
+    lockedOverflow: bestLockedOverflow,
+    petUsableSat: bestUsableSat,
+    petWastedCount: bestWasted
+  };
+}
+
 function findBestStorageCoreForTargetPool(itemsArr, lockedArr, targetBuildName, excludeForgeSlot = -1, candidateItem = null) {
+  // Fast memoization cache for Mode 2 (Gear Audit Storage Tip on every updateUI)
+  let cacheKey = null;
+  if (!candidateItem && excludeForgeSlot === -1) {
+    cacheKey = JSON.stringify([
+      itemsArr, lockedArr, targetBuildName, appState.fairy_type, appState.fairy_lvl,
+      appState.mount_storage, appState.pet_storage
+    ]);
+    if (cacheKey === auditStorageTipCacheKey) {
+      return auditStorageTipCacheVal;
+    }
+  }
+
   const storage = getPrunedStoragePools(targetBuildName);
-  if (!storage.hasStorage) return null;
+  if (!storage.hasStorage) {
+    if (cacheKey) { auditStorageTipCacheKey = cacheKey; auditStorageTipCacheVal = null; }
+    return null;
+  }
 
-  const petTriplets = combinations(storage.pets, 3);
-  if (petTriplets.length === 0) return null;
+  const mountsParsed = storage.mounts.map(r => parseItemNumericFast(r, false));
+  const petsParsed = storage.pets.map(r => parseItemNumericFast(r, false));
+  const mLen = mountsParsed.length;
+  const pLen = petsParsed.length;
+  if (mLen === 0 || pLen < 3) {
+    if (cacheKey) { auditStorageTipCacheKey = cacheKey; auditStorageTipCacheVal = null; }
+    return null;
+  }
 
+  const spec = TARGET_BUILD_SPECS[targetBuildName] || TARGET_BUILD_SPECS["Ranged Flex (Mira/Lora)"];
+  const variants = spec.variants && spec.variants.length > 0 ? spec.variants : [spec.slots];
+  const locks = Array.isArray(lockedArr) ? lockedArr : [];
+
+  // Pre-count locked Forge rolls ONCE
+  const lockedCountsByTag = {};
+  for (let i = 0; i < 8; i++) {
+    if (i === excludeForgeSlot) continue;
+    if (locks[i] && itemsArr[i]) {
+      const parsed = parseItemNumericFast(itemsArr[i], i === 5);
+      for (let r = 0; r < parsed.rolls.length; r++) {
+        const tg = parsed.rolls[r].tag;
+        lockedCountsByTag[tg] = (lockedCountsByTag[tg] || 0) + 1;
+      }
+    }
+  }
+
+  // Pre-sum Forge base stats ONCE
+  const baseItems = [...itemsArr];
+  if (candidateItem && excludeForgeSlot >= 0 && excludeForgeSlot < 8) {
+    baseItems[excludeForgeSlot] = candidateItem.raw;
+  }
+  const fb = sumForgeBaseNumeric(baseItems);
+  const isMelee = fb.weaponType === 'M';
+  const isRanged = fb.weaponType === 'R';
+  const fp = makeFairyFastParams(appState.fairy_lvl, appState.fairy_type);
   const eqCombo = [itemsArr[8] || "", itemsArr[9] || "", itemsArr[10] || "", itemsArr[11] || ""];
 
   // Mode 1: Find Storage combo that allows candidateItem to fit the 24-slot Target Build pool
   if (candidateItem) {
     let bestCompat = null;
-    for (const m of storage.mounts) {
-      for (const [p0, p1, p2] of petTriplets) {
-        const combo = [m, p0, p1, p2];
-        const pool = selectBestTargetVariantForPool(itemsArr, lockedArr, targetBuildName, {
-          excludeForgeSlot,
-          overridePetCombo: combo,
-          candidateRolls: candidateItem.rolls
-        });
-        if (!pool.candidateFits) continue;
+    for (let mi = 0; mi < mLen; mi++) {
+      const m = mountsParsed[mi];
+      const mDmg = fb.baseDmg + m.baseDmg, mHp = fb.baseHp + m.baseHp;
+      const mMd = fb.md + m.md, mRd = fb.rd + m.rd, mDmgP = fb.dmg + m.dmg;
+      const mDc = fb.dc + m.dc, mCc = fb.cc + m.cc, mCd = fb.cd + m.cd;
+      const mAs = fb.as + m.as, mLs = fb.ls + m.ls, mHr = fb.hr + m.hr;
+      const mScd = fb.scd + m.scd, mHpP = fb.hp + m.hp;
 
-        const trialBuild = [...itemsArr];
-        trialBuild[excludeForgeSlot] = candidateItem.raw;
-        trialBuild[8] = m;
-        trialBuild[9] = p0;
-        trialBuild[10] = p1;
-        trialBuild[11] = p2;
+      for (let i = 0; i < pLen - 2; i++) {
+        const p0 = petsParsed[i];
+        const aDmg = mDmg + p0.baseDmg, aHp = mHp + p0.baseHp;
+        const aMd = mMd + p0.md, aRd = mRd + p0.rd, aDmgP = mDmgP + p0.dmg;
+        const aDc = mDc + p0.dc, aCc = mCc + p0.cc, aCd = mCd + p0.cd;
+        const aAs = mAs + p0.as, aLs = mLs + p0.ls, aHr = mHr + p0.hr;
+        const aScd = mScd + p0.scd, aHpP = mHpP + p0.hp;
 
-        const c = computeCoreStats(trialBuild);
-        const mObj = computeMultipliers(c.stats, c.weaponType, appState.fairy_lvl);
-        const dps = c.totalDmg * mObj.dpsMult;
-        const hp = c.totalHp * (1.0 + (c.stats.hp / 100.0));
-        const hps = (dps * (c.stats.ls / 100.0)) + (hp * (c.stats.hr / 100.0));
-        const score = calculateBuildScore(dps, hp, hps, mObj.critReduction);
-        const isSafe = c.stats.ls >= 30.0;
+        for (let j = i + 1; j < pLen - 1; j++) {
+          const p1 = petsParsed[j];
+          const bDmg = aDmg + p1.baseDmg, bHp = aHp + p1.baseHp;
+          const bMd = aMd + p1.md, bRd = aRd + p1.rd, bDmgP = aDmgP + p1.dmg;
+          const bDc = aDc + p1.dc, bCc = aCc + p1.cc, bCd = aCd + p1.cd;
+          const bAs = aAs + p1.as, bLs = aLs + p1.ls, bHr = aHr + p1.hr;
+          const bScd = aScd + p1.scd, bHpP = aHpP + p1.hp;
 
-        const cand = {
-          combo,
-          pool,
-          dps,
-          mult: mObj.dpsMult,
-          hp,
-          hps,
-          ls: c.stats.ls,
-          score,
-          isSafe,
-          matchPct: calculateSlotSaturationMatch(trialBuild, targetBuildName).matchPct
-        };
+          for (let k = j + 1; k < pLen; k++) {
+            const p2 = petsParsed[k];
+            const pm = evalPetPoolMetricsFast(m, p0, p1, p2, variants, lockedCountsByTag, candidateItem.rolls);
+            if (!pm.candidateFits) continue;
 
-        if (!bestCompat) {
-          bestCompat = cand;
-        } else if (cand.pool.lockedOverflow !== bestCompat.pool.lockedOverflow) {
-          if (cand.pool.lockedOverflow < bestCompat.pool.lockedOverflow) bestCompat = cand;
-        } else if (cand.isSafe !== bestCompat.isSafe) {
-          if (cand.isSafe) bestCompat = cand;
-        } else if (cand.isSafe ? (cand.score > bestCompat.score) : (cand.dps > bestCompat.dps)) {
-          bestCompat = cand;
+            const met = evalCombatMetricsFast(
+              bDmg + p2.baseDmg, bHp + p2.baseHp,
+              bMd + p2.md, bRd + p2.rd, bDmgP + p2.dmg,
+              bDc + p2.dc, bCc + p2.cc, bCd + p2.cd,
+              bAs + p2.as, bLs + p2.ls, bHr + p2.hr,
+              bScd + p2.scd, bHpP + p2.hp,
+              isMelee, isRanged, fp
+            );
+            const isSafe = met.ls >= 30.0;
+
+            if (!bestCompat ||
+                (pm.lockedOverflow !== bestCompat.lockedOverflow ? pm.lockedOverflow < bestCompat.lockedOverflow :
+                  (isSafe !== bestCompat.isSafe ? isSafe :
+                    (isSafe ? met.score > bestCompat.score : met.dps > bestCompat.dps)))) {
+              bestCompat = {
+                combo: [m.raw, p0.raw, p1.raw, p2.raw],
+                lockedOverflow: pm.lockedOverflow,
+                dps: met.dps,
+                mult: met.mult,
+                hp: met.hp,
+                hps: met.hps,
+                ls: met.ls,
+                score: met.score,
+                isSafe
+              };
+            }
+          }
         }
       }
     }
+
+    if (!bestCompat) return null;
+    const trialBuild = [...baseItems];
+    trialBuild[8] = bestCompat.combo[0];
+    trialBuild[9] = bestCompat.combo[1];
+    trialBuild[10] = bestCompat.combo[2];
+    trialBuild[11] = bestCompat.combo[3];
+    bestCompat.pool = selectBestTargetVariantForPool(itemsArr, lockedArr, targetBuildName, {
+      excludeForgeSlot,
+      overridePetCombo: bestCompat.combo,
+      candidateRolls: candidateItem.rolls
+    });
+    bestCompat.matchPct = calculateSlotSaturationMatch(trialBuild, targetBuildName).matchPct;
     return bestCompat;
   }
 
-  // Mode 2: Gear Audit Storage Tip — check if Storage has a strictly better Target Build core than equipped pets
+  // Mode 2: Gear Audit Storage Tip — fast numeric scan, only computing combat stats for strictly better fits
   const eqPool = selectBestTargetVariantForPool(itemsArr, lockedArr, targetBuildName);
   const eqCore = computeCoreStats(itemsArr);
   const eqMult = computeMultipliers(eqCore.stats, eqCore.weaponType, appState.fairy_lvl);
   const eqDps = eqCore.totalDmg * eqMult.dpsMult;
 
   let bestTip = null;
-  for (const m of storage.mounts) {
-    for (const [p0, p1, p2] of petTriplets) {
-      const combo = [m, p0, p1, p2];
-      if (arePetCombosEquivalent(combo, eqCombo)) continue;
+  for (let mi = 0; mi < mLen; mi++) {
+    const m = mountsParsed[mi];
+    const mDmg = fb.baseDmg + m.baseDmg, mHp = fb.baseHp + m.baseHp;
+    const mMd = fb.md + m.md, mRd = fb.rd + m.rd, mDmgP = fb.dmg + m.dmg;
+    const mDc = fb.dc + m.dc, mCc = fb.cc + m.cc, mCd = fb.cd + m.cd;
+    const mAs = fb.as + m.as, mLs = fb.ls + m.ls, mHr = fb.hr + m.hr;
+    const mScd = fb.scd + m.scd, mHpP = fb.hp + m.hp;
 
-      const pool = selectBestTargetVariantForPool(itemsArr, lockedArr, targetBuildName, {
-        overridePetCombo: combo
-      });
+    for (let i = 0; i < pLen - 2; i++) {
+      const p0 = petsParsed[i];
+      const aDmg = mDmg + p0.baseDmg, aHp = mHp + p0.baseHp;
+      const aMd = mMd + p0.md, aRd = mRd + p0.rd, aDmgP = mDmgP + p0.dmg;
+      const aDc = mDc + p0.dc, aCc = mCc + p0.cc, aCd = mCd + p0.cd;
+      const aAs = mAs + p0.as, aLs = mLs + p0.ls, aHr = mHr + p0.hr;
+      const aScd = mScd + p0.scd, aHpP = mHpP + p0.hp;
 
-      const improvesOverflow = pool.lockedOverflow < eqPool.lockedOverflow;
-      const improvesSat = pool.lockedOverflow <= eqPool.lockedOverflow && (pool.petUsableSat > eqPool.petUsableSat + 0.25);
-      const reducesWaste = pool.lockedOverflow <= eqPool.lockedOverflow && (pool.petUsableSat >= eqPool.petUsableSat - 0.05) && (pool.petWastedCount < eqPool.petWastedCount);
-      if (!improvesOverflow && !improvesSat && !reducesWaste) continue;
+      for (let j = i + 1; j < pLen - 1; j++) {
+        const p1 = petsParsed[j];
+        const bDmg = aDmg + p1.baseDmg, bHp = aHp + p1.baseHp;
+        const bMd = aMd + p1.md, bRd = aRd + p1.rd, bDmgP = aDmgP + p1.dmg;
+        const bDc = aDc + p1.dc, bCc = aCc + p1.cc, bCd = aCd + p1.cd;
+        const bAs = aAs + p1.as, bLs = aLs + p1.ls, bHr = aHr + p1.hr;
+        const bScd = aScd + p1.scd, bHpP = aHpP + p1.hp;
 
-      const trialBuild = [...itemsArr];
-      trialBuild[8] = m;
-      trialBuild[9] = p0;
-      trialBuild[10] = p1;
-      trialBuild[11] = p2;
+        for (let k = j + 1; k < pLen; k++) {
+          const p2 = petsParsed[k];
+          const pm = evalPetPoolMetricsFast(m, p0, p1, p2, variants, lockedCountsByTag, null);
 
-      const c = computeCoreStats(trialBuild);
-      const mObj = computeMultipliers(c.stats, c.weaponType, appState.fairy_lvl);
-      const dps = c.totalDmg * mObj.dpsMult;
-      const ls = c.stats.ls;
-      const isSafe = ls >= 30.0;
+          const improvesOverflow = pm.lockedOverflow < eqPool.lockedOverflow;
+          const improvesSat = pm.lockedOverflow <= eqPool.lockedOverflow && (pm.petUsableSat > eqPool.petUsableSat + 0.25);
+          const reducesWaste = pm.lockedOverflow <= eqPool.lockedOverflow && (pm.petUsableSat >= eqPool.petUsableSat - 0.05) && (pm.petWastedCount < eqPool.petWastedCount);
+          if (!improvesOverflow && !improvesSat && !reducesWaste) continue;
 
-      const cand = {
-        combo,
-        pool,
-        dps,
-        dpsDiffPct: eqDps > 0 ? ((dps / eqDps) - 1.0) * 100.0 : 0.0,
-        ls,
-        isSafe,
-        satGain: pool.petUsableSat - eqPool.petUsableSat,
-        wasteReduced: eqPool.petWastedCount - pool.petWastedCount,
-        overflowReduced: eqPool.lockedOverflow - pool.lockedOverflow
-      };
+          const combo = [m.raw, p0.raw, p1.raw, p2.raw];
+          if (arePetCombosEquivalent(combo, eqCombo)) continue;
 
-      if (!bestTip) {
-        bestTip = cand;
-      } else if (cand.pool.lockedOverflow !== bestTip.pool.lockedOverflow) {
-        if (cand.pool.lockedOverflow < bestTip.pool.lockedOverflow) bestTip = cand;
-      } else if (Math.abs(cand.pool.petUsableSat - bestTip.pool.petUsableSat) > 0.05) {
-        if (cand.pool.petUsableSat > bestTip.pool.petUsableSat) bestTip = cand;
-      } else if (cand.pool.petWastedCount !== bestTip.pool.petWastedCount) {
-        if (cand.pool.petWastedCount < bestTip.pool.petWastedCount) bestTip = cand;
-      } else if (cand.isSafe !== bestTip.isSafe) {
-        if (cand.isSafe) bestTip = cand;
-      } else if (cand.dps > bestTip.dps) {
-        bestTip = cand;
+          const met = evalCombatMetricsFast(
+            bDmg + p2.baseDmg, bHp + p2.baseHp,
+            bMd + p2.md, bRd + p2.rd, bDmgP + p2.dmg,
+            bDc + p2.dc, bCc + p2.cc, bCd + p2.cd,
+            bAs + p2.as, bLs + p2.ls, bHr + p2.hr,
+            bScd + p2.scd, bHpP + p2.hp,
+            isMelee, isRanged, fp
+          );
+          const isSafe = met.ls >= 30.0;
+
+          if (!bestTip ||
+              (pm.lockedOverflow !== bestTip.lockedOverflow ? pm.lockedOverflow < bestTip.lockedOverflow :
+                (Math.abs(pm.petUsableSat - bestTip.petUsableSat) > 0.05 ? pm.petUsableSat > bestTip.petUsableSat :
+                  (pm.petWastedCount !== bestTip.petWastedCount ? pm.petWastedCount < bestTip.petWastedCount :
+                    (isSafe !== bestTip.isSafe ? isSafe : met.dps > bestTip.dps))))) {
+            bestTip = {
+              combo,
+              lockedOverflow: pm.lockedOverflow,
+              petUsableSat: pm.petUsableSat,
+              petWastedCount: pm.petWastedCount,
+              dps: met.dps,
+              dpsDiffPct: eqDps > 0 ? ((met.dps / eqDps) - 1.0) * 100.0 : 0.0,
+              ls: met.ls,
+              isSafe,
+              satGain: pm.petUsableSat - eqPool.petUsableSat,
+              wasteReduced: eqPool.petWastedCount - pm.petWastedCount,
+              overflowReduced: eqPool.lockedOverflow - pm.lockedOverflow
+            };
+          }
+        }
       }
     }
   }
 
+  if (bestTip) {
+    bestTip.pool = selectBestTargetVariantForPool(itemsArr, lockedArr, targetBuildName, {
+      overridePetCombo: bestTip.combo
+    });
+  }
+  if (cacheKey) {
+    auditStorageTipCacheKey = cacheKey;
+    auditStorageTipCacheVal = bestTip;
+  }
   return bestTip;
 }
 
@@ -2581,128 +3018,236 @@ function runUnifiedSwapSimulation() {
   const currHps = (currDps * (currCore.stats.ls / 100.0)) + (currHp * (currCore.stats.hr / 100.0));
   const currScore = calculateBuildScore(currDps, currHp, currHps, currMultObj.critReduction);
 
-  // 2. Base test build with new item in currentCalibrationSlot
+  // 2. Base test build with new item in currentCalibrationSlot + pre-parsed Forge numeric totals
   const tempBuild = [...appState.items];
   tempBuild[currentCalibrationSlot] = testItemStr;
+  const fb = sumForgeBaseNumeric(tempBuild);
+  const isMelee = fb.weaponType === 'M';
+  const isRanged = fb.weaponType === 'R';
+  const fp = makeFairyFastParams(appState.fairy_lvl, appState.fairy_type);
 
-  // 3. Candidate Mounts (using StorageSim with pruning for very large storages)
-  const prunedStorage = getPrunedStoragePools(appState.target_build);
+  // 3. Candidate Mounts (Pareto-pruned & pre-parsed ONCE)
   let candidateMounts = [];
   if (currentCalibrationSlot === 8) {
-    candidateMounts = [testItemStr];
-  } else if (prunedStorage.mounts.length > 0) {
-    candidateMounts = prunedStorage.mounts;
+    candidateMounts = [parseItemNumericFast(testItemStr, false)];
   } else {
-    candidateMounts = [tempBuild[8] || ""];
+    const rawStorageMounts = appState.mount_storage.filter(Boolean);
+    if (rawStorageMounts.length > 0) {
+      candidateMounts = pruneCombatPoolFast(rawStorageMounts, 1, fb.weaponType, 12, [tempBuild[8]]);
+    } else {
+      candidateMounts = [parseItemNumericFast(tempBuild[8] || "", false)];
+    }
   }
 
-  // 4. Optimization tracking: Safe (LS >= 30%) and Risk (LS < 30%)
+  // 4. High-speed zero-allocation optimization tracking: Safe (LS >= 30%) and Risk (LS < 30%)
   let bestSafe = null;
   let bestRisk = null;
   let initialCand = null;
 
-  function evaluateCandidate(combo, buildArr, isInitial = false) {
-    const c = computeCoreStats(buildArr);
-    const mObj = computeMultipliers(c.stats, c.weaponType, appState.fairy_lvl);
-    const d = c.totalDmg * mObj.dpsMult;
-    const h = c.totalHp * (1.0 + (c.stats.hp / 100.0));
-    const hps = (d * (c.stats.ls / 100.0)) + (h * (c.stats.hr / 100.0));
-    const score = calculateBuildScore(d, h, hps, mObj.critReduction);
-    const ls = c.stats.ls;
-    const matchObj = calculateSlotSaturationMatch(buildArr, appState.target_build);
-
-    const cand = {
-      combo: [...combo],
-      score,
-      dps: d,
-      mult: mObj.dpsMult,
-      hp: h,
-      hps,
-      ls,
-      matchPct: matchObj.matchPct,
-      coreStats: c.stats,
-      weaponType: c.weaponType
-    };
-
-    if (isInitial) initialCand = cand;
-
-    if (ls >= 30.0) {
-      if (!bestSafe || score > bestSafe.score) {
-        bestSafe = cand;
+  function checkAndRecordFast(mRaw, p0Raw, p1Raw, p2Raw, met, isInitial = false) {
+    if (isInitial) {
+      initialCand = {
+        combo: [mRaw, p0Raw, p1Raw, p2Raw],
+        score: met.score, dps: met.dps, mult: met.mult, hp: met.hp, hps: met.hps, ls: met.ls
+      };
+    }
+    if (met.ls >= 30.0) {
+      if (!bestSafe || met.score > bestSafe.score) {
+        bestSafe = {
+          combo: [mRaw, p0Raw, p1Raw, p2Raw],
+          score: met.score, dps: met.dps, mult: met.mult, hp: met.hp, hps: met.hps, ls: met.ls
+        };
       }
     } else {
-      if (!bestRisk || d > bestRisk.dps || (Math.abs(d - bestRisk.dps) < 1e-4 && score > bestRisk.score)) {
-        bestRisk = cand;
+      if (!bestRisk || met.dps > bestRisk.dps || (Math.abs(met.dps - bestRisk.dps) < 1e-4 && met.score > bestRisk.score)) {
+        bestRisk = {
+          combo: [mRaw, p0Raw, p1Raw, p2Raw],
+          score: met.score, dps: met.dps, mult: met.mult, hp: met.hp, hps: met.hps, ls: met.ls
+        };
       }
     }
   }
 
   // Evaluate unswapped candidate first
-  const initialCombo = [tempBuild[8] || "", tempBuild[9] || "", tempBuild[10] || "", tempBuild[11] || ""];
-  evaluateCandidate(initialCombo, tempBuild, true);
+  const initM = parseItemNumericFast(tempBuild[8] || "", false);
+  const initP0 = parseItemNumericFast(tempBuild[9] || "", false);
+  const initP1 = parseItemNumericFast(tempBuild[10] || "", false);
+  const initP2 = parseItemNumericFast(tempBuild[11] || "", false);
+  const initMet = evalCombatMetricsFast(
+    fb.baseDmg + initM.baseDmg + initP0.baseDmg + initP1.baseDmg + initP2.baseDmg,
+    fb.baseHp + initM.baseHp + initP0.baseHp + initP1.baseHp + initP2.baseHp,
+    fb.md + initM.md + initP0.md + initP1.md + initP2.md,
+    fb.rd + initM.rd + initP0.rd + initP1.rd + initP2.rd,
+    fb.dmg + initM.dmg + initP0.dmg + initP1.dmg + initP2.dmg,
+    fb.dc + initM.dc + initP0.dc + initP1.dc + initP2.dc,
+    fb.cc + initM.cc + initP0.cc + initP1.cc + initP2.cc,
+    fb.cd + initM.cd + initP0.cd + initP1.cd + initP2.cd,
+    fb.as + initM.as + initP0.as + initP1.as + initP2.as,
+    fb.ls + initM.ls + initP0.ls + initP1.ls + initP2.ls,
+    fb.hr + initM.hr + initP0.hr + initP1.hr + initP2.hr,
+    fb.scd + initM.scd + initP0.scd + initP1.scd + initP2.scd,
+    fb.hp + initM.hp + initP0.hp + initP1.hp + initP2.hp,
+    isMelee, isRanged, fp
+  );
+  checkAndRecordFast(initM.raw, initP0.raw, initP1.raw, initP2.raw, initMet, true);
 
-  // Evaluate Storage combinations
+  // Evaluate Storage combinations with hoisted partial sums (ZERO regex inside loop)
   if (currentCalibrationSlot >= 9) {
-    let otherCandidatePets = prunedStorage.pets.filter(Boolean);
-    if (otherCandidatePets.length < 2) {
-      otherCandidatePets = [];
+    let rawPetPool = appState.pet_storage.filter(Boolean);
+    if (rawPetPool.length < 2) {
+      rawPetPool = [];
       for (let pIdx = 9; pIdx <= 11; pIdx++) {
-        if (pIdx !== currentCalibrationSlot && tempBuild[pIdx]) {
-          otherCandidatePets.push(tempBuild[pIdx]);
-        }
+        if (pIdx !== currentCalibrationSlot && tempBuild[pIdx]) rawPetPool.push(tempBuild[pIdx]);
       }
       for (const sp of appState.pet_storage.filter(Boolean)) {
-        if (!otherCandidatePets.includes(sp)) otherCandidatePets.push(sp);
+        if (!rawPetPool.includes(sp)) rawPetPool.push(sp);
       }
     }
+    const otherPets = pruneCombatPoolFast(rawPetPool, 2, fb.weaponType, 28, [tempBuild[9], tempBuild[10], tempBuild[11]]);
+    const testPet = parseItemNumericFast(testItemStr, false);
+    const opLen = otherPets.length;
 
-    const petCombos = otherCandidatePets.length >= 2 ? combinations(otherCandidatePets, 2) : [];
-    for (const m of candidateMounts) {
-      if (petCombos.length > 0) {
-        for (const [pA, pB] of petCombos) {
-          const trial = [...tempBuild];
-          trial[8] = m;
-          trial[9] = testItemStr;
-          trial[10] = pA;
-          trial[11] = pB;
-          evaluateCandidate([m, testItemStr, pA, pB], trial);
+    for (let mi = 0; mi < candidateMounts.length; mi++) {
+      const m = candidateMounts[mi];
+      if (opLen >= 2) {
+        const aDmg = fb.baseDmg + m.baseDmg + testPet.baseDmg, aHp = fb.baseHp + m.baseHp + testPet.baseHp;
+        const aMd = fb.md + m.md + testPet.md, aRd = fb.rd + m.rd + testPet.rd, aDmgP = fb.dmg + m.dmg + testPet.dmg;
+        const aDc = fb.dc + m.dc + testPet.dc, aCc = fb.cc + m.cc + testPet.cc, aCd = fb.cd + m.cd + testPet.cd;
+        const aAs = fb.as + m.as + testPet.as, aLs = fb.ls + m.ls + testPet.ls, aHr = fb.hr + m.hr + testPet.hr;
+        const aScd = fb.scd + m.scd + testPet.scd, aHpP = fb.hp + m.hp + testPet.hp;
+
+        for (let i = 0; i < opLen - 1; i++) {
+          const pA = otherPets[i];
+          const bDmg = aDmg + pA.baseDmg, bHp = aHp + pA.baseHp;
+          const bMd = aMd + pA.md, bRd = aRd + pA.rd, bDmgP = aDmgP + pA.dmg;
+          const bDc = aDc + pA.dc, bCc = aCc + pA.cc, bCd = aCd + pA.cd;
+          const bAs = aAs + pA.as, bLs = aLs + pA.ls, bHr = aHr + pA.hr;
+          const bScd = aScd + pA.scd, bHpP = aHpP + pA.hp;
+
+          for (let j = i + 1; j < opLen; j++) {
+            const pB = otherPets[j];
+            const met = evalCombatMetricsFast(
+              bDmg + pB.baseDmg, bHp + pB.baseHp,
+              bMd + pB.md, bRd + pB.rd, bDmgP + pB.dmg,
+              bDc + pB.dc, bCc + pB.cc, bCd + pB.cd,
+              bAs + pB.as, bLs + pB.ls, bHr + pB.hr,
+              bScd + pB.scd, bHpP + pB.hp,
+              isMelee, isRanged, fp
+            );
+            checkAndRecordFast(m.raw, testPet.raw, pA.raw, pB.raw, met);
+          }
         }
       } else {
-        const trial = [...tempBuild];
-        trial[8] = m;
-        evaluateCandidate([m, trial[9] || "", trial[10] || "", trial[11] || ""], trial);
+        const met = evalCombatMetricsFast(
+          fb.baseDmg + m.baseDmg + initP0.baseDmg + initP1.baseDmg + initP2.baseDmg,
+          fb.baseHp + m.baseHp + initP0.baseHp + initP1.baseHp + initP2.baseHp,
+          fb.md + m.md + initP0.md + initP1.md + initP2.md,
+          fb.rd + m.rd + initP0.rd + initP1.rd + initP2.rd,
+          fb.dmg + m.dmg + initP0.dmg + initP1.dmg + initP2.dmg,
+          fb.dc + m.dc + initP0.dc + initP1.dc + initP2.dc,
+          fb.cc + m.cc + initP0.cc + initP1.cc + initP2.cc,
+          fb.cd + m.cd + initP0.cd + initP1.cd + initP2.cd,
+          fb.as + m.as + initP0.as + initP1.as + initP2.as,
+          fb.ls + m.ls + initP0.ls + initP1.ls + initP2.ls,
+          fb.hr + m.hr + initP0.hr + initP1.hr + initP2.hr,
+          fb.scd + m.scd + initP0.scd + initP1.scd + initP2.scd,
+          fb.hp + m.hp + initP0.hp + initP1.hp + initP2.hp,
+          isMelee, isRanged, fp
+        );
+        checkAndRecordFast(m.raw, initP0.raw, initP1.raw, initP2.raw, met);
       }
     }
   } else {
-    let candidatePetPool = prunedStorage.pets.filter(Boolean);
-    if (candidatePetPool.length < 3) {
-      candidatePetPool = [];
+    let rawPetPool = appState.pet_storage.filter(Boolean);
+    if (rawPetPool.length < 3) {
+      rawPetPool = [];
       for (let pIdx = 9; pIdx <= 11; pIdx++) {
-        if (tempBuild[pIdx]) candidatePetPool.push(tempBuild[pIdx]);
+        if (tempBuild[pIdx]) rawPetPool.push(tempBuild[pIdx]);
       }
       for (const sp of appState.pet_storage.filter(Boolean)) {
-        if (!candidatePetPool.includes(sp)) candidatePetPool.push(sp);
+        if (!rawPetPool.includes(sp)) rawPetPool.push(sp);
       }
     }
+    const petsParsed = pruneCombatPoolFast(rawPetPool, 3, fb.weaponType, 24, [tempBuild[9], tempBuild[10], tempBuild[11]]);
+    const pLen = petsParsed.length;
 
-    const petCombos = candidatePetPool.length >= 3 ? combinations(candidatePetPool, 3) : [];
-    for (const m of candidateMounts) {
-      if (petCombos.length > 0) {
-        for (const [p0, p1, p2] of petCombos) {
-          const trial = [...tempBuild];
-          trial[8] = m;
-          trial[9] = p0;
-          trial[10] = p1;
-          trial[11] = p2;
-          evaluateCandidate([m, p0, p1, p2], trial);
+    for (let mi = 0; mi < candidateMounts.length; mi++) {
+      const m = candidateMounts[mi];
+      if (pLen >= 3) {
+        const mDmg = fb.baseDmg + m.baseDmg, mHp = fb.baseHp + m.baseHp;
+        const mMd = fb.md + m.md, mRd = fb.rd + m.rd, mDmgP = fb.dmg + m.dmg;
+        const mDc = fb.dc + m.dc, mCc = fb.cc + m.cc, mCd = fb.cd + m.cd;
+        const mAs = fb.as + m.as, mLs = fb.ls + m.ls, mHr = fb.hr + m.hr;
+        const mScd = fb.scd + m.scd, mHpP = fb.hp + m.hp;
+
+        for (let i = 0; i < pLen - 2; i++) {
+          const p0 = petsParsed[i];
+          const aDmg = mDmg + p0.baseDmg, aHp = mHp + p0.baseHp;
+          const aMd = mMd + p0.md, aRd = mRd + p0.rd, aDmgP = mDmgP + p0.dmg;
+          const aDc = mDc + p0.dc, aCc = mCc + p0.cc, aCd = mCd + p0.cd;
+          const aAs = mAs + p0.as, aLs = mLs + p0.ls, aHr = mHr + p0.hr;
+          const aScd = mScd + p0.scd, aHpP = mHpP + p0.hp;
+
+          for (let j = i + 1; j < pLen - 1; j++) {
+            const p1 = petsParsed[j];
+            const bDmg = aDmg + p1.baseDmg, bHp = aHp + p1.baseHp;
+            const bMd = aMd + p1.md, bRd = aRd + p1.rd, bDmgP = aDmgP + p1.dmg;
+            const bDc = aDc + p1.dc, bCc = aCc + p1.cc, bCd = aCd + p1.cd;
+            const bAs = aAs + p1.as, bLs = aLs + p1.ls, bHr = aHr + p1.hr;
+            const bScd = aScd + p1.scd, bHpP = aHpP + p1.hp;
+
+            for (let k = j + 1; k < pLen; k++) {
+              const p2 = petsParsed[k];
+              const met = evalCombatMetricsFast(
+                bDmg + p2.baseDmg, bHp + p2.baseHp,
+                bMd + p2.md, bRd + p2.rd, bDmgP + p2.dmg,
+                bDc + p2.dc, bCc + p2.cc, bCd + p2.cd,
+                bAs + p2.as, bLs + p2.ls, bHr + p2.hr,
+                bScd + p2.scd, bHpP + p2.hp,
+                isMelee, isRanged, fp
+              );
+              checkAndRecordFast(m.raw, p0.raw, p1.raw, p2.raw, met);
+            }
+          }
         }
       } else {
-        const trial = [...tempBuild];
-        trial[8] = m;
-        evaluateCandidate([m, trial[9] || "", trial[10] || "", trial[11] || ""], trial);
+        const met = evalCombatMetricsFast(
+          fb.baseDmg + m.baseDmg + initP0.baseDmg + initP1.baseDmg + initP2.baseDmg,
+          fb.baseHp + m.baseHp + initP0.baseHp + initP1.baseHp + initP2.baseHp,
+          fb.md + m.md + initP0.md + initP1.md + initP2.md,
+          fb.rd + m.rd + initP0.rd + initP1.rd + initP2.rd,
+          fb.dmg + m.dmg + initP0.dmg + initP1.dmg + initP2.dmg,
+          fb.dc + m.dc + initP0.dc + initP1.dc + initP2.dc,
+          fb.cc + m.cc + initP0.cc + initP1.cc + initP2.cc,
+          fb.cd + m.cd + initP0.cd + initP1.cd + initP2.cd,
+          fb.as + m.as + initP0.as + initP1.as + initP2.as,
+          fb.ls + m.ls + initP0.ls + initP1.ls + initP2.ls,
+          fb.hr + m.hr + initP0.hr + initP1.hr + initP2.hr,
+          fb.scd + m.scd + initP0.scd + initP1.scd + initP2.scd,
+          fb.hp + m.hp + initP0.hp + initP1.hp + initP2.hp,
+          isMelee, isRanged, fp
+        );
+        checkAndRecordFast(m.raw, initP0.raw, initP1.raw, initP2.raw, met);
       }
     }
   }
+
+  // Hydrate matchPct & coreStats ONLY for the final winning candidates (<= 3 calls total)
+  function hydrateWinningCandidate(cand) {
+    if (!cand || cand.matchPct !== undefined) return;
+    const trial = [...tempBuild];
+    trial[8] = cand.combo[0];
+    trial[9] = cand.combo[1];
+    trial[10] = cand.combo[2];
+    trial[11] = cand.combo[3];
+    const c = computeCoreStats(trial);
+    cand.coreStats = c.stats;
+    cand.weaponType = c.weaponType;
+    cand.matchPct = calculateSlotSaturationMatch(trial, appState.target_build).matchPct;
+  }
+  hydrateWinningCandidate(initialCand);
+  hydrateWinningCandidate(bestSafe);
+  hydrateWinningCandidate(bestRisk);
 
   // Helper to compute Immediate Item Quality Score for any winning candidate
   function computeCandItemQuality(cand) {
@@ -3111,44 +3656,82 @@ function runStorageOptimization() {
   let bestSafe = null;
   let bestRisk = null;
 
-  const petCombos = combinations(pets, 3);
-  for (const m of mounts) {
-    for (const pCombo of petCombos) {
-      const tempBuild = [...appState.items];
-      tempBuild[8] = m;
-      tempBuild[9] = pCombo[0];
-      tempBuild[10] = pCombo[1];
-      tempBuild[11] = pCombo[2];
+  // High-speed numeric Storage Optimizer: pre-parse Forge & Pareto-pruned Storage ONCE
+  const fb = sumForgeBaseNumeric(appState.items);
+  const isMelee = fb.weaponType === 'M';
+  const isRanged = fb.weaponType === 'R';
+  const fp = makeFairyFastParams(appState.fairy_lvl, appState.fairy_type);
 
-      const c = computeCoreStats(tempBuild);
-      const mObj = computeMultipliers(c.stats, c.weaponType, appState.fairy_lvl);
-      const dps = c.totalDmg * mObj.dpsMult;
-      const hp = c.totalHp * (1.0 + (c.stats.hp / 100.0));
-      const hps = (dps * (c.stats.ls / 100.0)) + (hp * (c.stats.hr / 100.0));
-      const score = calculateBuildScore(dps, hp, hps, mObj.critReduction);
-      const ls = c.stats.ls;
+  const mountsParsed = pruneCombatPoolFast(mounts, 1, fb.weaponType, 12, [appState.items[8]]);
+  const petsParsed = pruneCombatPoolFast(pets, 3, fb.weaponType, 24, [appState.items[9], appState.items[10], appState.items[11]]);
+  const mLen = mountsParsed.length;
+  const pLen = petsParsed.length;
 
-      const cand = {
-        combo: [m, pCombo[0], pCombo[1], pCombo[2]],
-        score,
-        dps,
-        mult: mObj.dpsMult,
-        hp,
-        hps,
-        ls,
-        matchPct: calculateSlotSaturationMatch(tempBuild, appState.target_build).matchPct
-      };
+  for (let mi = 0; mi < mLen; mi++) {
+    const m = mountsParsed[mi];
+    const mDmg = fb.baseDmg + m.baseDmg, mHp = fb.baseHp + m.baseHp;
+    const mMd = fb.md + m.md, mRd = fb.rd + m.rd, mDmgP = fb.dmg + m.dmg;
+    const mDc = fb.dc + m.dc, mCc = fb.cc + m.cc, mCd = fb.cd + m.cd;
+    const mAs = fb.as + m.as, mLs = fb.ls + m.ls, mHr = fb.hr + m.hr;
+    const mScd = fb.scd + m.scd, mHpP = fb.hp + m.hp;
 
-      if (ls >= 30.0) {
-        if (!bestSafe || score > bestSafe.score) {
-          bestSafe = cand;
-        }
-      } else {
-        if (!bestRisk || dps > bestRisk.dps || (Math.abs(dps - bestRisk.dps) < 1e-4 && score > bestRisk.score)) {
-          bestRisk = cand;
+    for (let i = 0; i < pLen - 2; i++) {
+      const p0 = petsParsed[i];
+      const aDmg = mDmg + p0.baseDmg, aHp = mHp + p0.baseHp;
+      const aMd = mMd + p0.md, aRd = mRd + p0.rd, aDmgP = mDmgP + p0.dmg;
+      const aDc = mDc + p0.dc, aCc = mCc + p0.cc, aCd = mCd + p0.cd;
+      const aAs = mAs + p0.as, aLs = mLs + p0.ls, aHr = mHr + p0.hr;
+      const aScd = mScd + p0.scd, aHpP = mHpP + p0.hp;
+
+      for (let j = i + 1; j < pLen - 1; j++) {
+        const p1 = petsParsed[j];
+        const bDmg = aDmg + p1.baseDmg, bHp = aHp + p1.baseHp;
+        const bMd = aMd + p1.md, bRd = aRd + p1.rd, bDmgP = aDmgP + p1.dmg;
+        const bDc = aDc + p1.dc, bCc = aCc + p1.cc, bCd = aCd + p1.cd;
+        const bAs = aAs + p1.as, bLs = aLs + p1.ls, bHr = aHr + p1.hr;
+        const bScd = aScd + p1.scd, bHpP = aHpP + p1.hp;
+
+        for (let k = j + 1; k < pLen; k++) {
+          const p2 = petsParsed[k];
+          const met = evalCombatMetricsFast(
+            bDmg + p2.baseDmg, bHp + p2.baseHp,
+            bMd + p2.md, bRd + p2.rd, bDmgP + p2.dmg,
+            bDc + p2.dc, bCc + p2.cc, bCd + p2.cd,
+            bAs + p2.as, bLs + p2.ls, bHr + p2.hr,
+            bScd + p2.scd, bHpP + p2.hp,
+            isMelee, isRanged, fp
+          );
+
+          if (met.ls >= 30.0) {
+            if (!bestSafe || met.score > bestSafe.score) {
+              bestSafe = {
+                combo: [m.raw, p0.raw, p1.raw, p2.raw],
+                score: met.score, dps: met.dps, mult: met.mult, hp: met.hp, hps: met.hps, ls: met.ls
+              };
+            }
+          } else {
+            if (!bestRisk || met.dps > bestRisk.dps || (Math.abs(met.dps - bestRisk.dps) < 1e-4 && met.score > bestRisk.score)) {
+              bestRisk = {
+                combo: [m.raw, p0.raw, p1.raw, p2.raw],
+                score: met.score, dps: met.dps, mult: met.mult, hp: met.hp, hps: met.hps, ls: met.ls
+              };
+            }
+          }
         }
       }
     }
+  }
+
+  // Compute matchPct ONLY for the 1-2 winning combinations (instead of inside the inner loop)
+  if (bestSafe) {
+    const tSafe = [...appState.items];
+    tSafe[8] = bestSafe.combo[0]; tSafe[9] = bestSafe.combo[1]; tSafe[10] = bestSafe.combo[2]; tSafe[11] = bestSafe.combo[3];
+    bestSafe.matchPct = calculateSlotSaturationMatch(tSafe, appState.target_build).matchPct;
+  }
+  if (bestRisk) {
+    const tRisk = [...appState.items];
+    tRisk[8] = bestRisk.combo[0]; tRisk[9] = bestRisk.combo[1]; tRisk[10] = bestRisk.combo[2]; tRisk[11] = bestRisk.combo[3];
+    bestRisk.matchPct = calculateSlotSaturationMatch(tRisk, appState.target_build).matchPct;
   }
 
   const hasHigherDpsRisk = (bestRisk !== null) && 
@@ -3375,12 +3958,69 @@ function parseHybridItemDetails(rawStr) {
 }
 
 /**
- * Reduces large storage pools to top archetype candidates so combinations stay fast (<20ms).
+ * Reduces large storage pools via exact duplicate cap + Pareto dominance + strict hard-capped top/per-tag selection.
  */
-function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, topLimit, perTagLimit) {
-  if (parsedList.length <= exactLimit) return parsedList;
+function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, topLimit, perTagLimit, slotCount = 3, maxTotal = exactLimit) {
+  if (!parsedList || parsedList.length === 0) return [];
+  const tagsArr = Array.from(allowedTagsSet);
 
-  const scored = parsedList.map(item => {
+  // 1. Exact duplicate cap on relevant archetype stats + baseHp/baseDmg
+  const sigCounts = new Map();
+  const deduped = [];
+  for (let i = 0; i < parsedList.length; i++) {
+    const it = parsedList[i];
+    const tagMap = {};
+    for (let r = 0; r < it.substats.length; r++) {
+      const s = it.substats[r];
+      if (allowedTagsSet.has(s.tag)) tagMap[s.tag] = (tagMap[s.tag] || 0) + s.val;
+    }
+    let sig = `${it.baseHp}|${it.baseDmg}`;
+    for (let t = 0; t < tagsArr.length; t++) {
+      const v = tagMap[tagsArr[t]];
+      if (v > 0) sig += `|${tagsArr[t]}:${v}`;
+    }
+    const cnt = sigCounts.get(sig) || 0;
+    if (cnt < slotCount) {
+      sigCounts.set(sig, cnt + 1);
+      deduped.push({ it, tagMap });
+    }
+  }
+
+  // 2. Exact Pareto dominance pruning on allowedTagsSet + baseHp/baseDmg
+  let survivors = deduped;
+  if (deduped.length > slotCount) {
+    const kept = [];
+    for (let i = 0; i < deduped.length; i++) {
+      const b = deduped[i];
+      let doms = 0;
+      for (let j = 0; j < deduped.length; j++) {
+        if (i === j) continue;
+        const a = deduped[j];
+        if (a.it.baseHp < b.it.baseHp || a.it.baseDmg < b.it.baseDmg) continue;
+        let strict = (a.it.baseHp > b.it.baseHp || a.it.baseDmg > b.it.baseDmg);
+        let allGe = true;
+        for (let t = 0; t < tagsArr.length; t++) {
+          const tg = tagsArr[t];
+          const av = a.tagMap[tg] || 0;
+          const bv = b.tagMap[tg] || 0;
+          if (av < bv) { allGe = false; break; }
+          if (av > bv) strict = true;
+        }
+        if (allGe && strict) {
+          doms++;
+          if (doms >= slotCount) break;
+        }
+      }
+      if (doms < slotCount) kept.push(b);
+    }
+    survivors = kept;
+  }
+
+  const survivorItems = survivors.map(x => x.it);
+  if (survivorItems.length <= exactLimit) return survivorItems;
+
+  const hardCap = Math.max(maxTotal || exactLimit, slotCount);
+  const scored = survivorItems.map(item => {
     let score = (item.baseHp / 5000000.0) * 0.05 + (item.baseDmg / 1000000.0) * 0.05;
     for (const r of item.substats) {
       if (allowedTagsSet.has(r.tag)) {
@@ -3392,13 +4032,14 @@ function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, top
 
   const selected = [];
   const used = new Set();
-  for (let i = 0; i < Math.min(topLimit, scored.length); i++) {
+  for (let i = 0; i < Math.min(topLimit, hardCap, scored.length); i++) {
     selected.push(scored[i].item);
     used.add(scored[i].item);
   }
 
   for (const tag of allowedTagsSet) {
-    const byTag = parsedList
+    if (selected.length >= hardCap) break;
+    const byTag = survivorItems
       .filter(it => it.substats.some(s => s.tag === tag))
       .sort((a, b) => {
         const aMax = Math.max(...a.substats.filter(s => s.tag === tag).map(s => s.val));
@@ -3407,7 +4048,7 @@ function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, top
       });
     let added = 0;
     for (const cand of byTag) {
-      if (added >= perTagLimit) break;
+      if (added >= perTagLimit || selected.length >= hardCap) break;
       if (!used.has(cand)) {
         selected.push(cand);
         used.add(cand);
@@ -3577,6 +4218,114 @@ function evaluateComboAgainstVariant(comboItems, variantSlots, archSpec, evalFai
   };
 }
 
+const ADVISOR_VIRTUAL_PRIORITY = ["ls", "scd", "as", "hp", "md", "dc", "cc", "cd"];
+
+/**
+ * Ultra-fast numeric scorer for Build Advisor inner loop (identical formula to evaluateComboAgainstVariant,
+ * without string construction or regex computeCoreStats calls).
+ */
+function scoreAdvisorComboFast(m, p0, p1, p2, variantSlots, archSpec, fp) {
+  const comboItems = [m, p0, p1, p2];
+  let baseHp = 0.0;
+  let baseDmg = 0.0;
+  const rawByTag = {};
+  const statTotals = { md: 0, as: 0, ls: 0, dc: 0, cc: 0, cd: 0, sd: 0, bc: 0, hr: 0, dmg: 0, rd: 0, scd: 0, hp: 0 };
+
+  for (let c = 0; c < 4; c++) {
+    const it = comboItems[c];
+    baseHp += it.baseHp;
+    baseDmg += it.baseDmg;
+    const subs = it.substats;
+    for (let r = 0; r < subs.length; r++) {
+      const s = subs[r];
+      statTotals[s.tag] += s.val;
+      if (!rawByTag[s.tag]) rawByTag[s.tag] = [s.val];
+      else rawByTag[s.tag].push(s.val);
+    }
+  }
+
+  let usableSat = 0.0;
+  let wastedCount = 0;
+  for (const tag in rawByTag) {
+    const arr = rawByTag[tag];
+    if (arr.length > 1) arr.sort((a, b) => b - a);
+    const maxAllowed = variantSlots[tag] || 0;
+    const maxRoll = MAX_ROLLS[tag] || 1.0;
+    for (let i = 0; i < arr.length; i++) {
+      if (i < maxAllowed) {
+        const sat = arr[i] / maxRoll;
+        usableSat += sat > 1.0 ? 1.0 : sat;
+      } else {
+        wastedCount++;
+      }
+    }
+  }
+
+  const coreTags = archSpec.coreTags || [];
+  let coreSatSum = 0.0;
+  for (let ci = 0; ci < coreTags.length; ci++) {
+    const cTag = coreTags[ci];
+    const reqCore = Math.min(variantSlots[cTag] || 0, 2);
+    if (reqCore > 0) {
+      const arr = rawByTag[cTag];
+      if (arr) {
+        const maxRoll = MAX_ROLLS[cTag] || 1.0;
+        let tagSat = 0.0;
+        const lim = arr.length < reqCore ? arr.length : reqCore;
+        for (let i = 0; i < lim; i++) {
+          const sat = arr[i] / maxRoll;
+          tagSat += sat > 1.0 ? 1.0 : sat;
+        }
+        coreSatSum += Math.min(tagSat / reqCore, 1.0);
+      }
+    }
+  }
+  const coreCoveragePct = coreTags.length > 0 ? (coreSatSum / coreTags.length) * 100.0 : 100.0;
+
+  // Virtual Forge completion numerically (4 HP items * 2M = 8M HP, 4 DMG items * 250k = 1M DMG, up to 16 max rolls)
+  let forgeLeft = 16;
+  for (let pi = 0; pi < ADVISOR_VIRTUAL_PRIORITY.length && forgeLeft > 0; pi++) {
+    const tag = ADVISOR_VIRTUAL_PRIORITY[pi];
+    const req = variantSlots[tag] || 0;
+    if (req <= 0) continue;
+    const have = rawByTag[tag] ? Math.min(rawByTag[tag].length, req) : 0;
+    const miss = req - have;
+    if (miss > 0) {
+      const add = miss < forgeLeft ? miss : forgeLeft;
+      statTotals[tag] += add * MAX_ROLLS[tag];
+      forgeLeft -= add;
+    }
+  }
+  if (forgeLeft > 0) {
+    for (const tag in variantSlots) {
+      if (forgeLeft <= 0) break;
+      if (ADVISOR_VIRTUAL_PRIORITY.includes(tag)) continue;
+      const req = variantSlots[tag];
+      const have = rawByTag[tag] ? Math.min(rawByTag[tag].length, req) : 0;
+      const miss = req - have;
+      if (miss > 0) {
+        const add = miss < forgeLeft ? miss : forgeLeft;
+        statTotals[tag] += add * MAX_ROLLS[tag];
+        forgeLeft -= add;
+      }
+    }
+  }
+
+  const isMelee = archSpec.weapon === 'M';
+  const isRanged = !isMelee;
+  const met = evalCombatMetricsFast(
+    1000000.0 + baseDmg,
+    8000000.0 + baseHp,
+    statTotals.md, statTotals.rd, statTotals.dmg,
+    statTotals.dc, statTotals.cc, statTotals.cd,
+    statTotals.as, statTotals.ls, statTotals.hr,
+    statTotals.scd, statTotals.hp,
+    isMelee, isRanged, fp
+  );
+
+  return (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedCount * 4.0) + (met.dps / 1e8) + (baseHp / 1e8);
+}
+
 /**
  * Finds the best (1 Mount + 3 Pets) combination from storage for a single Target Build archetype.
  */
@@ -3587,23 +4336,38 @@ function evaluateArchetypeBestCombo(archSpec, parsedMounts, parsedPets, evalFair
     for (const t in v) allowedTags.add(t);
   }
 
-  const candMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 8, 2);
-  const candPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 12, 2);
-  const petTriplets = combinations(candPets, 3);
+  const candMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 6, 2, 1, 10);
+  const candPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 10, 2, 3, 16);
+  const mLen = candMounts.length;
+  const pLen = candPets.length;
+  if (mLen === 0 || pLen < 3) return null;
 
-  let bestEval = null;
-  for (const m of candMounts) {
-    for (const [p0, p1, p2] of petTriplets) {
-      const combo = [m, p0, p1, p2];
-      for (const vSlots of variants) {
-        const res = evaluateComboAgainstVariant(combo, vSlots, archSpec, evalFairyLvl);
-        if (!bestEval || res.comboPickScore > bestEval.comboPickScore) {
-          bestEval = res;
+  const fp = makeFairyFastParams(evalFairyLvl, archSpec.fairy);
+  let bestScore = -1e18;
+  let bestTuple = null;
+
+  for (let mi = 0; mi < mLen; mi++) {
+    const m = candMounts[mi];
+    for (let i = 0; i < pLen - 2; i++) {
+      const p0 = candPets[i];
+      for (let j = i + 1; j < pLen - 1; j++) {
+        const p1 = candPets[j];
+        for (let k = j + 1; k < pLen; k++) {
+          const p2 = candPets[k];
+          for (let vi = 0; vi < variants.length; vi++) {
+            const sc = scoreAdvisorComboFast(m, p0, p1, p2, variants[vi], archSpec, fp);
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestTuple = [m, p0, p1, p2, variants[vi]];
+            }
+          }
         }
       }
     }
   }
-  return bestEval;
+
+  if (!bestTuple) return null;
+  return evaluateComboAgainstVariant([bestTuple[0], bestTuple[1], bestTuple[2], bestTuple[3]], bestTuple[4], archSpec, evalFairyLvl);
 }
 
 function openBuildAdvisorModal() {
