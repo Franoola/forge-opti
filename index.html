@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#181820">
   <title>Forge Master Optimizer (Web & Mobile)</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=25">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
 </head>
 <body>
@@ -71,7 +71,7 @@
         <!-- Mount & Pets (Slots 9 to 12) -->
         <section class="card-section">
           <div class="section-header">
-            <span class="section-title">MOUNT & PETS</span>
+            <span class="section-title">MOUNT &amp; PETS</span>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btn-open-advisor" class="btn-advisor">🧭 BUILD ADVISOR</button>
               <button id="btn-open-storage" class="btn-purple">⚡ STORAGE OPTIMIZER</button>
@@ -79,6 +79,53 @@
               <button id="btn-open-ascension" class="btn-ascension">🌟 ASCENSION</button>
             </div>
           </div>
+
+          <!-- Global Mount & Pet Ascension Toggle Switches (ASC 1 / ASC 2 / ASC 3) -->
+          <div class="asc-toggle-strip">
+            <div class="asc-toggle-group">
+              <span class="asc-group-label">🐎 Mount Asc</span>
+              <div class="asc-switches-row">
+                <label class="asc-switch" title="Mount Ascension 1 (50x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-mount-asc-1" class="asc-toggle-chk" data-kind="mount" data-lvl="1">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 1</span>
+                </label>
+                <label class="asc-switch" title="Mount Ascension 2 (2,500x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-mount-asc-2" class="asc-toggle-chk" data-kind="mount" data-lvl="2">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 2</span>
+                </label>
+                <label class="asc-switch" title="Mount Ascension 3 (125,000x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-mount-asc-3" class="asc-toggle-chk" data-kind="mount" data-lvl="3">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 3</span>
+                </label>
+              </div>
+              <span class="asc-mult-pill" id="lbl-mount-asc-mult">1x</span>
+            </div>
+            <div class="asc-toggle-group">
+              <span class="asc-group-label">🐾 Pet Asc</span>
+              <div class="asc-switches-row">
+                <label class="asc-switch" title="Pet Ascension 1 (50x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-pet-asc-1" class="asc-toggle-chk" data-kind="pet" data-lvl="1">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 1</span>
+                </label>
+                <label class="asc-switch" title="Pet Ascension 2 (2,500x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-pet-asc-2" class="asc-toggle-chk" data-kind="pet" data-lvl="2">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 2</span>
+                </label>
+                <label class="asc-switch" title="Pet Ascension 3 (125,000x Base HP &amp; DMG)">
+                  <input type="checkbox" id="chk-pet-asc-3" class="asc-toggle-chk" data-kind="pet" data-lvl="3">
+                  <span class="asc-slider"></span>
+                  <span class="asc-txt">ASC 3</span>
+                </label>
+              </div>
+              <span class="asc-mult-pill" id="lbl-pet-asc-mult">1x</span>
+            </div>
+          </div>
+
           <div class="slots-grid">
             <div class="slot-btn" id="slot-btn-8"></div>
             <div class="slot-btn" id="slot-btn-9"></div>
@@ -235,8 +282,8 @@
           <select id="calib-rarity-select"></select>
         </div>
 
-        <!-- Base Flat HP and DMG (supports k/m) -->
-        <div class="inputs-grid-2">
+        <!-- Base Flat HP and DMG (Forge Slots 1-8 only, supports k/m/b/t) -->
+        <div id="calib-forge-base-inputs" class="inputs-grid-2">
           <div class="field-group">
             <label for="inp-calib-h">Base HP [e.g. 20k, 1.8m]</label>
             <input type="text" id="inp-calib-h" class="calib-input" placeholder="0">
@@ -245,6 +292,25 @@
             <label for="inp-calib-d">Base DMG [e.g. 20k, 1.3m]</label>
             <input type="text" id="inp-calib-d" class="calib-input" placeholder="0">
           </div>
+        </div>
+
+        <!-- Auto-Scaled Mount & Pet Level + Pet Type (Slots 9-12 only) -->
+        <div id="calib-hybrid-level-inputs" class="hybrid-level-section hidden">
+          <div class="inputs-grid-2">
+            <div class="field-group">
+              <label for="inp-calib-lvl">Level (1–100)</label>
+              <input type="number" id="inp-calib-lvl" class="calib-input" min="1" max="100" step="1" inputmode="numeric" placeholder="1">
+            </div>
+            <div id="calib-pet-type-group" class="field-group">
+              <label for="sel-calib-pet-type">Pet Type</label>
+              <select id="sel-calib-pet-type">
+                <option value="Balanced">Balanced (1.0x DMG / 1.0x HP)</option>
+                <option value="Damage">Damage (1.5x DMG / 0.5x HP)</option>
+                <option value="Health">Health (0.5x DMG / 1.5x HP)</option>
+              </select>
+            </div>
+          </div>
+          <div id="calib-auto-stats-preview" class="auto-stats-preview"></div>
         </div>
 
         <!-- Two Substat Dropdowns + Value Inputs -->
@@ -395,6 +461,7 @@
           <button id="btn-tech-tab-forge" class="tech-tab-btn active">🔨 Forge <span class="tech-tab-pct">0.0%</span></button>
           <button id="btn-tech-tab-power" class="tech-tab-btn">⚔️ Power <span class="tech-tab-pct">0.0%</span></button>
           <button id="btn-tech-tab-skills" class="tech-tab-btn">🐾 Skills, Pets &amp; Tech <span class="tech-tab-pct">0.0%</span></button>
+          <button id="btn-tech-tab-clan" class="tech-tab-btn tech-tab-clan">🛡️ Clan Tech <span class="tech-tab-pct">0.0%</span></button>
         </div>
       </div>
     </header>
@@ -402,14 +469,14 @@
     <div class="tech-page-shell">
       <!-- Collapsible JSON Import/Export -->
       <div id="tech-json-panel" class="tech-json-panel hidden">
-        <textarea id="tech-json-area" rows="4" placeholder="Paste Tech Tree JSON ({ forge: [...], power: [...], skills: [...] })..."></textarea>
+        <textarea id="tech-json-area" rows="4" placeholder="Paste Tech Tree JSON ({ forge: [...], power: [...], skills: [...], clan: {...} })..."></textarea>
         <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
           <button id="btn-tech-apply-json" class="btn-primary" style="padding:6px 12px; font-size:0.8rem;">Import Tree</button>
         </div>
       </div>
 
       <!-- Compact Optimizer Controls, Live Bonus Summary & Optimal Green Queue -->
-      <div class="tech-controls-shell">
+      <div id="tech-controls-shell" class="tech-controls-shell">
         <div class="tech-config-grid">
           <div class="field-group">
             <label for="select-tech-goal">Focus Goal</label>
@@ -449,7 +516,7 @@
       </div>
 
       <!-- Large Scrolling Game-Style Vertical Tech Tree -->
-      <div class="tech-stage-legend">
+      <div id="tech-stage-legend" class="tech-stage-legend">
         <span>Click circle: <b>+1 lvl</b> (auto-unlocks parents)</span>
         <span>Right-click or <b>−1</b> below: step down</span>
         <span class="leg-item"><i class="leg-dot dot-active"></i>1–4/5</span>
@@ -571,15 +638,22 @@
           <select id="storage-rarity-select"></select>
         </div>
 
-        <div class="inputs-grid-2">
-          <div class="field-group">
-            <label for="inp-storage-h">Base HP [e.g. 20k, 1.8m]</label>
-            <input type="text" id="inp-storage-h" class="storage-input" placeholder="0">
+        <div class="hybrid-level-section">
+          <div class="inputs-grid-2">
+            <div class="field-group">
+              <label for="inp-storage-lvl">Level (1–100)</label>
+              <input type="number" id="inp-storage-lvl" class="storage-input" min="1" max="100" step="1" inputmode="numeric" placeholder="1">
+            </div>
+            <div id="storage-pet-type-group" class="field-group">
+              <label for="sel-storage-pet-type">Pet Type</label>
+              <select id="sel-storage-pet-type">
+                <option value="Balanced">Balanced (1.0x DMG / 1.0x HP)</option>
+                <option value="Damage">Damage (1.5x DMG / 0.5x HP)</option>
+                <option value="Health">Health (0.5x DMG / 1.5x HP)</option>
+              </select>
+            </div>
           </div>
-          <div class="field-group">
-            <label for="inp-storage-d">Base DMG [e.g. 20k, 1.3m]</label>
-            <input type="text" id="inp-storage-d" class="storage-input" placeholder="0">
-          </div>
+          <div id="storage-auto-stats-preview" class="auto-stats-preview"></div>
         </div>
 
         <div class="substats-editor">
@@ -684,7 +758,7 @@
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
             <li><b>Auto-Save:</b> Every change is continuously saved to your browser's local storage (<code>localStorage</code>), preserving your build even when you close the tab.</li>
             <li><b>Backup &amp; Cross-Device Sync:</b> Click <b>💾 JSON</b> in the top bar to copy or download your <code>forge_master_build.json</code>. To restore or import a save (including from PC), click <b>📂 Choose .json File</b> or paste the JSON text and press <b>📥 Import JSON</b>.</li>
-            <li><b>Full State Included:</b> Exports &amp; imports cover all 12 gear slots, Forge slot locks, Mount &amp; Pet Storage, Fairy config, your Player Tech Tree, and Ascension Prep settings. Legacy saves without the x1000 metric multiplier or with older build names are upgraded automatically.</li>
+            <li><b>Full State Included:</b> Exports &amp; imports cover all 12 gear slots, Forge slot locks, Mount &amp; Pet Storage, global Mount/Pet Ascension levels (<code>ASC 0–3</code>), Fairy config, your Player Tech Tree, <b>Clan Tech</b> levels, and Ascension Prep settings. Legacy saves without the x1000 metric multiplier or with older build names are upgraded automatically.</li>
           </ul>
 
           <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">2. Equipment Calibration, Locking &amp; Godroll Detection (Slots 1–8)</h5>
@@ -698,11 +772,11 @@
             <li><b>🔍 Gear Audit Toggle:</b> Switch on <b>🔍 GEAR AUDIT</b> to color-code Forge <code>%</code> substats against your Target Build (quota reserved in order: <b>Mount &amp; Pets ➔ Locked Forge ➔ Unlocked Forge</b>): <b style="color:#7ef9df;">💎 GODROLL</b> (<code>&ge;95%</code> avg matching pair), <b style="color:#2ecc71;">Green</b> (<code>&ge;80%</code> Good), <b style="color:#f1c40f;">Yellow</b> (<code>&lt;80%</code> Low Roll), <b style="color:#ff7675;">Red</b> (Off-Build / Excess). Includes a ranked <b>Forge Reforge Guide</b>, 1-click Lock suggestions for unlocked Godrolls, and a live <b>Storage Core Tip</b> whenever Storage pets improve Target Build fit.</li>
           </ul>
 
-          <h5 style="color:#9b59b6; margin-top: 10px; font-size: 0.88rem;">3. Storage Optimizer (Mount &amp; Pets)</h5>
+          <h5 style="color:#9b59b6; margin-top: 10px; font-size: 0.88rem;">3. Mount &amp; Pets Auto-Scaling, Ascension Switches &amp; Storage Optimizer</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
-            <li>Click <b>⚡ STORAGE OPTIMIZER</b> in the Mount &amp; Pets section and add <b>all</b> your usable mounts and pets (including currently equipped ones) via <b>+ Add Mount</b> / <b>+ Add Pet</b>.</li>
-            <li>Click <b>⚡ RUN OPTIMIZER</b> to test every <code>1 Mount + 3 Pets</code> Storage combination against your equipped armor. It prioritizes the highest-scoring <b>Safe Loadout (LS &ge; 30%)</b> and also surfaces a higher-DPS <b>Glass-Cannon (LS &lt; 30%)</b> option whenever one exists.</li>
-            <li>Click <b>Apply to Build</b> to equip the recommended combination immediately.</li>
+            <li><b>Auto-Calculated Base Stats (No Manual HP/DMG):</b> Mount and Pet Base HP &amp; Base DMG are computed automatically from <b>Rarity</b> (Common through Mythic), <b>Level (1–100)</b>, <b>Pet Type</b> (<code>Balanced</code> 1.0x/1.0x, <code>Damage</code> 1.5x DMG / 0.5x HP, or <code>Health</code> 0.5x DMG / 1.5x HP), your <b>Personal Tech</b> + <b>Clan Tech</b> bonuses, and global <b>Ascension</b> switches. Legacy flat-stat items remain backward-compatible until edited.</li>
+            <li><b>Global ASC 1 / ASC 2 / ASC 3 Switches:</b> Use the toggle strip in the <b>MOUNT &amp; PETS</b> section to set your Mount Ascension and Pet Ascension tiers independently (<code>ASC 0 = 1x</code>, <code>ASC 1 = 50x</code>, <code>ASC 2 = 2,500x</code>, <code>ASC 3 = 125,000x</code>). Stats on equipped cards, Storage rows, Hero DPS/HPS, and all optimizers recalculate instantly.</li>
+            <li><b>Storage Optimizer:</b> Click <b>⚡ STORAGE OPTIMIZER</b> and add <b>all</b> your usable mounts and pets (including currently equipped ones) via <b>+ Add Mount</b> / <b>+ Add Pet</b>. Click <b>⚡ RUN OPTIMIZER</b> to test combinations of <code>1 Mount + 3 Pets</code> against your equipped Forge gear — surfacing the best <b>Safe Loadout (LS &ge; 30%)</b> plus any higher-DPS <b>Glass-Cannon (LS &lt; 30%)</b> option.</li>
           </ul>
 
           <h5 style="color:#1abc9c; margin-top: 10px; font-size: 0.88rem;">4. Build Advisor (Pet &amp; Mount Direction)</h5>
@@ -711,10 +785,11 @@
             <li>Evaluates <b>Pet Fit %</b>, highlights wasted substat rolls, recommends the matching Fairy (Lora / Mira / Tira), and generates a checklist of the remaining Forge slots you need to craft.</li>
           </ul>
 
-          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">5. Player Tech Tree Optimizer (T1–T5, F2P)</h5>
+          <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">5. Player Tech Tree &amp; Clan Tech (T1–T5, F2P)</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
-            <li>Click <b>🌳 TECH TREE</b> in the Mount &amp; Pets bar to open the full-page Tech Tree covering <b>235 Player Tech nodes</b> across <b>Forge</b> (50), <b>Power</b> (100), and <b>Skills, Pets &amp; Tech</b> (85) from Tier 1 to Tier 5.</li>
-            <li><b>Controls &amp; Node Inspector:</b> Left-click any node circle to add <code>+1</code> level (automatically unlocking prerequisites to <code>1/5</code>), or right-click to step down <code>−1</code>. Use the bottom Inspector bar for exact <code>−1</code>, <code>+1</code>, <code>1/5</code>, or <code>Max</code> edits, per-tier quick-fill buttons (<code>0</code>, <code>1/5</code>, <code>Max</code>), or <b>💾 Tree JSON</b>.</li>
+            <li>Click <b>🌳 TECH TREE</b> in the Mount &amp; Pets bar to open the full-page Tech Tree covering <b>235 Player Tech nodes</b> across <b>Forge</b> (50), <b>Power</b> (100), and <b>Skills, Pets &amp; Tech</b> (85) from Tier 1 to Tier 5, plus the new <b>🛡️ Clan Tech</b> tab.</li>
+            <li><b>🛡️ Clan Tech Tab:</b> Configure <b>Mount Health</b>, <b>Mount Damage</b>, <b>Pet Health</b>, and <b>Pet Damage</b> (<code>+5%</code> per level, up to <b>Level 20 = +100%</b> each). Clan Tech compounds <b>multiplicatively</b> with Personal Tech: <code>(1 + Personal%) &times; (1 + Clan%)</code> and updates all auto-scaled Mount &amp; Pet base stats immediately.</li>
+            <li><b>Controls &amp; Node Inspector:</b> Left-click any node circle to add <code>+1</code> level (automatically unlocking prerequisites to <code>1/5</code>), or right-click to step down <code>−1</code>. Use the bottom Inspector bar for exact <code>−1</code>, <code>+1</code>, <code>1/5</code>, or <code>Max</code> edits, per-tier quick-fill buttons (<code>0</code>, <code>1/5</code>, <code>Max</code>), or <b>💾 Tree JSON</b> (includes Clan Tech).</li>
             <li><b>Prerequisite Rules:</b> Multi-parent nodes require <b>ALL parent branches &ge; 1/5</b> before unlocking. Lowering a parent to <code>0</code> cascades dependent children back to <code>0</code>. Maxed nodes show a <b>red border</b> (<code>Max</code>); in-progress nodes appear warm bronze (<code>1/5–4/5</code>).</li>
             <li><b>Green Path ROI Planner:</b> Pick a <b>Focus Goal</b> (<code>Pet Asc</code>, <code>Mount Asc</code>, <code>Forge Asc</code>, or <code>Combat Power</code> linked to your equipped build &amp; Fairy), <b>Current Bottleneck</b> (<code>Balanced</code>, <code>Need Tech Potions</code>, or <code>Wait Time Only</code>), and optional <b>My Tech Potions</b>. Assumes <b>zero Gem spending</b> and highlights the optimal cross-branch path in green.</li>
           </ul>
@@ -790,43 +865,31 @@
         <button class="btn-close btn-close-modal">✕</button>
       </div>
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
-        <div class="patch-notes-version">Forge Godroll Lock, Unified Simulate Swap &amp; 5+3 Grid Update</div>
+        <div class="patch-notes-version">Clan Tech Tab, Auto-Scaled Mount &amp; Pet Stats &amp; Global ASC Switches</div>
         <ul class="patch-notes-list">
           <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🔒 Forge Slot Locking &amp; Remaining Target Pool</b></div>
-            <div>Added a lock toggle button in the bottom-right corner of every equipped Forge slot (<code>S1–S8</code>). Locked pieces subtract their 2 substats by slot count from your 24-slot Target Build pool and display a live <b>Remaining Target Pool</b> bar showing what you still need to craft.</div>
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🛡️ Clan Tech Tab in Tech Tree</b></div>
+            <div>Added a new <b>🛡️ Clan Tech</b> tab inside <b>🌳 TECH TREE</b> with 4 Clan Techs: <b>Mount Health</b>, <b>Mount Damage</b>, <b>Pet Health</b>, and <b>Pet Damage</b> (<code>+5%</code> per level, <b>20 levels max = +100%</b> each). Bonuses compound multiplicatively with Personal Tech: <code>(1 + Personal%) &times; (1 + Clan%)</code> and sync via both main JSON and Tree JSON.</div>
           </li>
           <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>💎 Long-Term Godroll Detector (&ge;95% Avg)</b></div>
-            <div>When simulating a Forge drop (<code>S1–S8</code>), items with 2 matching Target Build substats averaging <b>&ge;95%</b> are highlighted as <b>Long-Term Godrolls</b> with 1-click <b>🔒 Equip &amp; Lock</b> — even if they temporarily reduce DPS or Lifesteal. Strictly rejects lower Rarity drops and Base HP/DMG drops over <code>15%</code>, checks Storage pet swaps that free target quota, warns against no-duplicate slot deadlocks, and shows which unlocked slots gain swap freedom.</div>
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🌟 Global Mount &amp; Pet Ascension Switches (ASC 1 / ASC 2 / ASC 3)</b></div>
+            <div>Added dedicated toggle switches in the <b>MOUNT &amp; PETS</b> section for Mount Ascension and Pet Ascension (mutually exclusive per category: <code>ASC 0 = 1x</code>, <code>ASC 1 = 50x</code>, <code>ASC 2 = 2,500x</code>, <code>ASC 3 = 125,000x</code>). Toggling immediately rescales all Mount/Pet stats, Hero DPS/HPS, and optimizer calculations.</div>
           </li>
           <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>💎 GODROLL Badge &amp; Storage Tip in Gear Audit</b></div>
-            <div>Gear Audit now marks matching <code>&ge;95%</code> Forge pairs with a dedicated <b>💎 GODROLL</b> badge, suggests locking unlocked Godrolls in 1 click, and surfaces a <b>Storage Tip</b> whenever a Mount &amp; Pet combo in Storage fits your Target Build better.</div>
-          </li>
-          <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>📜 Auto-Popup Patch Notes</b></div>
-            <div>Update Notes now appear automatically on page load so no changes are missed, with a checkbox below to silence them until the next release.</div>
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🐾 Pet Type Selector &amp; Live Base Stat Preview</b></div>
+            <div>Added a <b>Pet Type</b> selector (<code>Balanced</code> 1.0x/1.0x, <code>Damage</code> 1.5x DMG / 0.5x HP, <code>Health</code> 0.5x DMG / 1.5x HP) and a live calculated <b>HP / DMG preview</b> showing active Personal Tech, Clan Tech, and Ascension multipliers while editing any Mount or Pet.</div>
           </li>
           <li class="patch-item patch-changed">
-            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>⚡ Unified "Simulate Swap" with StorageSim</b></div>
-            <div>Merged <i>Quick Swap</i> and <i>Simulate with Storage</i> into a single <b>⚡ Simulate Swap</b> button that automatically evaluates Storage Mount &amp; Pet combinations, displays Safe vs Glass-Cannon verdicts, Immediate Quality Score, and Long-Term Godroll Lock recommendations in one streamlined 3-button Calibration footer.</div>
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>📐 Automatic Level-Based Mount &amp; Pet Scaling (Lv. 1–100)</b></div>
+            <div>Mount and Pet Base HP &amp; Base DMG are now automatically derived from exact in-game Rarity &amp; Level curves (<code>1.006^(L-1)</code> for Mounts, <code>1.01^(L-1)</code> for Pets, <code>HP = 8 &times; DMG</code>) across both <b>Storage</b> and <b>Slot Calibration (9–12)</b>. Legacy flat-stat Mounts &amp; Pets remain fully supported until re-saved, and Forge Slots <code>S1–S8</code> keep manual Base HP &amp; DMG inputs unchanged.</div>
           </li>
           <li class="patch-item patch-changed">
-            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>📐 Forge Equipment 5 + 3 Grid Layout</b></div>
-            <div>Rearranged Forge slots on desktop into a <b>5 + 3</b> layout (<code>S1–S5</code> top row, <code>S6–S8</code> bottom row with empty space on the right) while keeping Mount &amp; Pets layout unchanged.</div>
-          </li>
-          <li class="patch-item patch-changed">
-            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>🔍 Gear Audit Quota Priority &amp; System Manual</b></div>
-            <div>Gear Audit now reserves Target Build slots in priority order: <b>Mount &amp; Pets ➔ Locked Forge ➔ Unlocked Forge</b>, excluding valid locked pieces from Reforge Priority. Updated the <b>ℹ️ INFO</b> System Manual to reflect all new mechanics.</div>
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>⚡ High-Ascension Number Formatting &amp; Scale-Invariant Scoring</b></div>
+            <div>Upgraded DPS, HPS, Base HP/DMG displays to compact <code>B / T / Q</code> notation for high Ascension values, and made Build Advisor &amp; Pareto pruning tie-breakers scale-invariant across <code>ASC 0–3</code>.</div>
           </li>
           <li class="patch-item patch-removed">
-            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Separate "Quick Swap" Button</b></div>
-            <div>Removed the redundant separate Quick Swap button from the Calibration modal footer now that <b>⚡ Simulate Swap</b> covers both quick comparisons and full Storage optimization.</div>
-          </li>
-          <li class="patch-item patch-removed">
-            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Older Patch History Entries</b></div>
-            <div>Cleared older historical release entries from this window so Update Notes strictly display what changed since the previous version.</div>
+            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Manual Base HP &amp; Base DMG Inputs for Mounts and Pets</b></div>
+            <div>Removed manual Base HP and Base DMG text boxes from Mount &amp; Pet Add/Edit modals in Storage and Slots <code>9–12</code> Calibration, replacing them with the faster <b>Level (1–100)</b> and <b>Pet Type</b> selectors.</div>
           </li>
         </ul>
       </div>
@@ -878,8 +941,8 @@
     </div>
   </div>
 
-  <script src="app.js?v=24"></script>
-  <script src="tech_tree.js?v=24"></script>
-  <script src="ascension.js?v=24"></script>
+  <script src="app.js?v=25"></script>
+  <script src="tech_tree.js?v=25"></script>
+  <script src="ascension.js?v=25"></script>
 </body>
 </html>

@@ -249,10 +249,39 @@ const BPS = [
 ];
 
 const ITEM_RARITY_ORDER = Object.keys(ITEM_RARITIES);
-const CURRENT_NOTES_VERSION = 'v23';
+const CURRENT_NOTES_VERSION = 'v25';
 const NOTES_DISMISS_STORAGE_KEY = 'forge_master_dismissed_notes_v';
 const FORGE_GODROLL_THRESHOLD = 0.95;
 const FORGE_BASE_DROP_MAX_PCT = 0.15;
+
+// Verified 1vcian/fm Lv.1 Base DMG per Rarity (Base HP = 8 * Base DMG on every level)
+// Mount scaling: +0.6%/lvl (1.006^(L-1)); Pet scaling: +1.0%/lvl (1.01^(L-1))
+const MOUNT_BASE_DMG_LV1 = {
+  "Common": 300,
+  "Rare": 10000,
+  "Epic": 200000,
+  "Legendary": 1000000,
+  "Ultimate": 3500000,
+  "Mythic": 8000000
+};
+
+const PET_BASE_DMG_LV1 = {
+  "Common": 100,
+  "Rare": 500,
+  "Epic": 15000,
+  "Legendary": 150000,
+  "Ultimate": 750000,
+  "Mythic": 1600000
+};
+
+const PET_TYPE_MULTIS = {
+  "Balanced": { label: "Balanced", short: "BAL", dmg: 1.0, hp: 1.0 },
+  "Damage":   { label: "Damage",   short: "DMG", dmg: 1.5, hp: 0.5 },
+  "Health":   { label: "Health",   short: "HP",  dmg: 0.5, hp: 1.5 }
+};
+
+// Exact Ascension multipliers: Asc 0 = 1x, Asc 1 = 50x, Asc 2 = 2,500x, Asc 3 = 125,000x
+const ASCENSION_STAT_MULTIS = [1, 50, 2500, 125000];
 
 const DEFAULT_STATE = {
   format_version: 3,
@@ -260,6 +289,9 @@ const DEFAULT_STATE = {
   fairy_lvl: 20.0,
   target_build: "Ranged Flex (Mira/Lora)",
   forge_audit_enabled: false,
+  mount_asc_lvl: 0,
+  pet_asc_lvl: 0,
+  clan_tech: { mountHp: 0, mountDmg: 0, petHp: 0, petDmg: 0 },
   locked_slots: [false, false, false, false, false, false, false, false],
   items: [
     "", "", "", "", "", "",
@@ -282,10 +314,16 @@ function parseMetricValue(valStr) {
   const s = String(valStr).trim().toLowerCase().replace(',', '.');
   if (!s || s === '0') return 0.0;
   try {
-    if (s.endsWith('m')) {
-      return parseFloat(s.slice(0, -1)) * 1000000.0;
+    if (s.endsWith('q')) {
+      return parseFloat(s.slice(0, -1)) * 1e15;
+    } else if (s.endsWith('t')) {
+      return parseFloat(s.slice(0, -1)) * 1e12;
+    } else if (s.endsWith('b')) {
+      return parseFloat(s.slice(0, -1)) * 1e9;
+    } else if (s.endsWith('m')) {
+      return parseFloat(s.slice(0, -1)) * 1e6;
     } else if (s.endsWith('k')) {
-      return parseFloat(s.slice(0, -1)) * 1000.0;
+      return parseFloat(s.slice(0, -1)) * 1e3;
     } else {
       return parseFloat(s) || 0.0;
     }
@@ -298,15 +336,148 @@ function formatMetricValue(val) {
   if (!val || val === 0) return "";
   if (typeof val === 'string') val = parseMetricValue(val);
   if (val <= 0) return "";
-  if (val >= 1000000) {
-    const m = val / 1000000.0;
-    return `${parseFloat(m.toFixed(3))}m`;
-  } else if (val >= 1000) {
-    const k = val / 1000.0;
-    return `${parseFloat(k.toFixed(3))}k`;
+  if (val >= 1e15) {
+    return `${parseFloat((val / 1e15).toFixed(2))}q`;
+  } else if (val >= 1e12) {
+    return `${parseFloat((val / 1e12).toFixed(2))}t`;
+  } else if (val >= 1e9) {
+    return `${parseFloat((val / 1e9).toFixed(2))}b`;
+  } else if (val >= 1e6) {
+    return `${parseFloat((val / 1e6).toFixed(3))}m`;
+  } else if (val >= 1e3) {
+    return `${parseFloat((val / 1e3).toFixed(3))}k`;
   } else {
     return Number.isInteger(val) ? String(val) : String(parseFloat(val.toFixed(2)));
   }
+}
+
+function formatCombatNumber(val, decimals = 1) {
+  if (!isFinite(val)) return "0";
+  const abs = Math.abs(val);
+  if (abs >= 1e15) return `${(val / 1e15).toFixed(2)}Q`;
+  if (abs >= 1e12) return `${(val / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${(val / 1e9).toFixed(2)}B`;
+  return val.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+function getActiveHybridTechBonuses() {
+  let personalMountHp = 0, personalMountDmg = 0, personalPetHp = 0, personalPetDmg = 0;
+  if (typeof ensurePlayerTechState === "function" && typeof computeTechModifiers === "function") {
+    const mods = computeTechModifiers(ensurePlayerTechState());
+    personalMountHp = mods.MountHealth || 0;
+    personalMountDmg = mods.MountDamage || 0;
+    personalPetHp = mods.PetBonusHealth || 0;
+    personalPetDmg = mods.PetBonusDamage || 0;
+  }
+  const ct = (appState && appState.clan_tech && typeof appState.clan_tech === "object") ? appState.clan_tech : {};
+  const clamp20 = (v) => Math.max(0, Math.min(parseInt(v, 10) || 0, 20));
+  return {
+    personalMountHp,
+    personalMountDmg,
+    personalPetHp,
+    personalPetDmg,
+    clanMountHp: clamp20(ct.mountHp) * 5,
+    clanMountDmg: clamp20(ct.mountDmg) * 5,
+    clanPetHp: clamp20(ct.petHp) * 5,
+    clanPetDmg: clamp20(ct.petDmg) * 5
+  };
+}
+
+/**
+ * Exact Mount/Pet Base HP & DMG calculation from Rarity + Level (1..100) + Pet Type + Personal Tech + Clan Tech + Ascension.
+ * Personal & Clan Tech compound multiplicatively: (1 + Personal%) * (1 + Clan%).
+ */
+function computeHybridAutoBaseStats(isMount, rarity, level, petType = "Balanced") {
+  const rName = rarity && PET_RARITIES[rarity] ? rarity : "Common";
+  const lvl = Math.max(1, Math.min(100, parseInt(level, 10) || 1));
+  const tech = getActiveHybridTechBonuses();
+
+  if (isMount) {
+    const baseDmg1 = MOUNT_BASE_DMG_LV1[rName] || 0;
+    const rawDmg = Math.round(baseDmg1 * Math.pow(1.006, lvl - 1));
+    const rawHp = rawDmg * 8;
+    const persDmgPct = tech.personalMountDmg;
+    const persHpPct = tech.personalMountHp;
+    const clanDmgPct = tech.clanMountDmg;
+    const clanHpPct = tech.clanMountHp;
+    const techDmgMult = (1.0 + persDmgPct / 100.0) * (1.0 + clanDmgPct / 100.0);
+    const techHpMult = (1.0 + persHpPct / 100.0) * (1.0 + clanHpPct / 100.0);
+    const ascLvl = Math.max(0, Math.min(3, parseInt(appState && appState.mount_asc_lvl, 10) || 0));
+    const ascMult = ASCENSION_STAT_MULTIS[ascLvl] || 1;
+    return {
+      baseDmg: rawDmg * techDmgMult * ascMult,
+      baseHp: rawHp * techHpMult * ascMult,
+      rawDmg, rawHp, techDmgMult, techHpMult, ascLvl, ascMult,
+      persDmgPct, persHpPct, clanDmgPct, clanHpPct,
+      typeMulti: { label: "Mount", short: "", dmg: 1.0, hp: 1.0 }
+    };
+  }
+
+  const baseDmg1 = PET_BASE_DMG_LV1[rName] || 0;
+  const rawDmg = Math.round(baseDmg1 * Math.pow(1.01, lvl - 1));
+  const rawHp = rawDmg * 8;
+  const tm = PET_TYPE_MULTIS[petType] || PET_TYPE_MULTIS.Balanced;
+  const persDmgPct = tech.personalPetDmg;
+  const persHpPct = tech.personalPetHp;
+  const clanDmgPct = tech.clanPetDmg;
+  const clanHpPct = tech.clanPetHp;
+  const techDmgMult = (1.0 + persDmgPct / 100.0) * (1.0 + clanDmgPct / 100.0);
+  const techHpMult = (1.0 + persHpPct / 100.0) * (1.0 + clanHpPct / 100.0);
+  const ascLvl = Math.max(0, Math.min(3, parseInt(appState && appState.pet_asc_lvl, 10) || 0));
+  const ascMult = ASCENSION_STAT_MULTIS[ascLvl] || 1;
+  return {
+    baseDmg: rawDmg * tm.dmg * techDmgMult * ascMult,
+    baseHp: rawHp * tm.hp * techHpMult * ascMult,
+    rawDmg, rawHp, techDmgMult, techHpMult, ascLvl, ascMult,
+    persDmgPct, persHpPct, clanDmgPct, clanHpPct,
+    typeMulti: tm
+  };
+}
+
+/**
+ * Extracts Rarity, Level (Lv1..Lv100), Pet Type (Balanced/Damage/Health), and substats from a Mount/Pet string.
+ */
+function parseHybridMeta(rawStr) {
+  const { rarity, cleanStr } = parseItemRarity(rawStr || "", false);
+  let level = null;
+  let petType = null;
+  let hasLegacyBase = false;
+  const substatParts = [];
+  const otherParts = [];
+
+  if (cleanStr) {
+    const parts = cleanStr.split(",").map(p => p.trim()).filter(Boolean);
+    for (const p of parts) {
+      const low = p.toLowerCase();
+      const lvMatch = low.match(/^lv\.?\s*([0-9]+)$/);
+      if (lvMatch) {
+        level = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (low === "balanced" || low === "damage" || low === "health") {
+        petType = low.charAt(0).toUpperCase() + low.slice(1);
+        continue;
+      }
+      const m = low.match(/^([0-9.]+)([a-z]+)$/);
+      if (m && ['h', 'kh', 'mh', 'bh', 'th', 'd', 'kd', 'bd', 'td'].includes(m[2])) {
+        hasLegacyBase = true;
+        otherParts.push(p);
+      } else {
+        substatParts.push(p);
+        otherParts.push(p);
+      }
+    }
+  }
+
+  return {
+    rarity: rarity || null,
+    level,
+    petType: petType || "Balanced",
+    hasExplicitType: petType !== null,
+    hasLegacyBase,
+    substatParts,
+    cleanStr
+  };
 }
 
 function parseItemRarity(itemStr, isWeapon = false) {
@@ -330,12 +501,18 @@ function parseItemRarity(itemStr, isWeapon = false) {
   return { rarity, weapon, cleanStr: parts.join(", ") };
 }
 
-
-function formatItemSummary(rawStr) {
+function formatItemSummary(rawStr, isMount = null) {
   if (!rawStr) return "(Empty)";
-  const { rarity, weapon, cleanStr } = parseItemRarity(rawStr, false);
-  const formattedStats = formatDisplayItemString(cleanStr);
-  const rarityPrefix = rarity ? `[${rarity.toUpperCase()}] ` : "";
+  const meta = parseHybridMeta(rawStr);
+  const rarityPrefix = meta.rarity ? `[${meta.rarity.toUpperCase()}] ` : "";
+  if (meta.level !== null) {
+    const inferredMount = isMount !== null ? isMount : !meta.hasExplicitType;
+    const auto = computeHybridAutoBaseStats(inferredMount, meta.rarity || "Common", meta.level, meta.petType);
+    const typeTag = !inferredMount ? ` ${PET_TYPE_MULTIS[meta.petType].short}` : "";
+    const parts = [`Lv.${meta.level}${typeTag}`, `${formatMetricValue(auto.baseHp)}h`, `${formatMetricValue(auto.baseDmg)}d`, ...meta.substatParts];
+    return `${rarityPrefix}${parts.join(", ")}`;
+  }
+  const formattedStats = formatDisplayItemString(meta.cleanStr);
   return `${rarityPrefix}${formattedStats}`;
 }
 
@@ -346,11 +523,11 @@ function formatDisplayToken(part) {
   if (m) {
     const val = parseFloat(m[1]);
     const tag = m[2];
-    if (['h', 'kh', 'mh'].includes(tag)) {
-      const mult = tag === 'mh' ? 1000000.0 : (tag === 'kh' ? 1000.0 : 1.0);
+    if (['h', 'kh', 'mh', 'bh', 'th'].includes(tag)) {
+      const mult = tag === 'th' ? 1e12 : (tag === 'bh' ? 1e9 : (tag === 'mh' ? 1e6 : (tag === 'kh' ? 1e3 : 1.0)));
       return `${formatMetricValue(val * mult)}h`;
-    } else if (['d', 'kd'].includes(tag)) {
-      const mult = tag === 'kd' ? 1000.0 : 1.0;
+    } else if (['d', 'kd', 'bd', 'td'].includes(tag)) {
+      const mult = tag === 'td' ? 1e12 : (tag === 'bd' ? 1e9 : (tag === 'kd' ? 1e3 : 1.0));
       return `${formatMetricValue(val * mult)}d`;
     }
   }
@@ -408,6 +585,8 @@ function computeCoreStats(targetBuild) {
   for (let i = 0; i < 12; i++) {
     const rawText = targetBuild[i];
     const isWeapon = (i === 5);
+    const isHybrid = (i >= 8);
+    const isMount = (i === 8);
     if (!rawText) continue;
 
     try {
@@ -420,10 +599,28 @@ function computeCoreStats(targetBuild) {
         }
       }
 
+      let hybridLevel = null;
+      let hybridPetType = "Balanced";
+      let manualHp = 0.0;
+      let manualDmg = 0.0;
+
       const parts = cleanStr.split(",").map(p => p.trim());
       for (let p of parts) {
         p = p.toLowerCase();
         if (p === '0' || !p) continue;
+
+        if (isHybrid) {
+          const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
+          if (lvMatch) {
+            hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+            continue;
+          }
+          if (p === 'balanced' || p === 'damage' || p === 'health') {
+            hybridPetType = p.charAt(0).toUpperCase() + p.slice(1);
+            continue;
+          }
+        }
+
         const m = p.match(/^([0-9.]+)([a-z]+)$/);
         if (!m) throw new Error(`Invalid format: '${p}'`);
 
@@ -431,15 +628,23 @@ function computeCoreStats(targetBuild) {
         const tag = m[2];
 
         if (tag === 'h') {
-          totalHp += val;
+          manualHp += val;
         } else if (tag === 'kh') {
-          totalHp += val * 1000.0;
+          manualHp += val * 1e3;
         } else if (tag === 'mh') {
-          totalHp += val * 1000000.0;
+          manualHp += val * 1e6;
+        } else if (tag === 'bh') {
+          manualHp += val * 1e9;
+        } else if (tag === 'th') {
+          manualHp += val * 1e12;
         } else if (tag === 'd') {
-          totalDmg += val;
+          manualDmg += val;
         } else if (tag === 'kd') {
-          totalDmg += val * 1000.0;
+          manualDmg += val * 1e3;
+        } else if (tag === 'bd') {
+          manualDmg += val * 1e9;
+        } else if (tag === 'td') {
+          manualDmg += val * 1e12;
         } else if (STAT_NAMES[tag] !== undefined) {
           if (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) {
             val = ITEM_CAPS[tag];
@@ -448,6 +653,15 @@ function computeCoreStats(targetBuild) {
         } else {
           throw new Error(`Invalid param: '${tag}'`);
         }
+      }
+
+      if (isHybrid && hybridLevel !== null) {
+        const auto = computeHybridAutoBaseStats(isMount, rarity || "Common", hybridLevel, hybridPetType);
+        totalHp += auto.baseHp;
+        totalDmg += auto.baseDmg;
+      } else {
+        totalHp += manualHp;
+        totalDmg += manualDmg;
       }
     } catch (e) {
       logs.push(`S${i + 1} INVALID INPUT: ${e.message}`);
@@ -641,7 +855,7 @@ const FAST_STAT_KEYS = ['md', 'as', 'ls', 'dc', 'cc', 'cd', 'sd', 'bc', 'hr', 'd
 const ACTIVE_COMBAT_KEYS_MELEE = ['md', 'as', 'ls', 'dc', 'cc', 'cd', 'bc', 'hr', 'dmg', 'scd', 'hp'];
 const ACTIVE_COMBAT_KEYS_RANGED = ['rd', 'as', 'ls', 'dc', 'cc', 'cd', 'bc', 'hr', 'dmg', 'scd', 'hp'];
 
-function parseItemNumericFast(rawStr, isWeapon = false) {
+function parseItemNumericFast(rawStr, isWeapon = false, hybridKind = null) {
   const obj = {
     raw: rawStr || "",
     weapon: null,
@@ -653,23 +867,42 @@ function parseItemNumericFast(rawStr, isWeapon = false) {
   };
   if (!rawStr) return obj;
 
-  const { weapon, cleanStr } = parseItemRarity(rawStr, isWeapon);
+  const { rarity, weapon, cleanStr } = parseItemRarity(rawStr, isWeapon);
   obj.weapon = weapon;
   if (!cleanStr) return obj;
 
+  let hybridLevel = null;
+  let hybridPetType = "Balanced";
   const parts = cleanStr.split(",");
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i].trim().toLowerCase();
     if (!p || p === '0') continue;
+
+    if (hybridKind) {
+      const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
+      if (lvMatch) {
+        hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (p === 'balanced' || p === 'damage' || p === 'health') {
+        hybridPetType = p.charAt(0).toUpperCase() + p.slice(1);
+        continue;
+      }
+    }
+
     const m = p.match(/^([0-9.]+)([a-z]+)$/);
     if (!m) continue;
     let val = parseFloat(m[1]);
     const tag = m[2];
     if (tag === 'h') obj.baseHp += val;
-    else if (tag === 'kh') obj.baseHp += val * 1000.0;
-    else if (tag === 'mh') obj.baseHp += val * 1000000.0;
+    else if (tag === 'kh') obj.baseHp += val * 1e3;
+    else if (tag === 'mh') obj.baseHp += val * 1e6;
+    else if (tag === 'bh') obj.baseHp += val * 1e9;
+    else if (tag === 'th') obj.baseHp += val * 1e12;
     else if (tag === 'd') obj.baseDmg += val;
-    else if (tag === 'kd') obj.baseDmg += val * 1000.0;
+    else if (tag === 'kd') obj.baseDmg += val * 1e3;
+    else if (tag === 'bd') obj.baseDmg += val * 1e9;
+    else if (tag === 'td') obj.baseDmg += val * 1e12;
     else if (STAT_NAMES[tag] !== undefined) {
       if (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) val = ITEM_CAPS[tag];
       obj[tag] += val;
@@ -677,6 +910,12 @@ function parseItemNumericFast(rawStr, isWeapon = false) {
         obj.rolls.push({ tag, val, sat: Math.min(val / MAX_ROLLS[tag], 1.0) });
       }
     }
+  }
+
+  if (hybridKind && hybridLevel !== null) {
+    const auto = computeHybridAutoBaseStats(hybridKind === 'mount', rarity || "Common", hybridLevel, hybridPetType);
+    obj.baseHp = auto.baseHp;
+    obj.baseDmg = auto.baseDmg;
   }
   return obj;
 }
@@ -763,11 +1002,12 @@ function evalCombatMetricsFast(totalDmg, totalHp, md, rd, dmg, dc, cc, cd, asVal
  * Lossless duplicate cap + exact Pareto dominance pruning + hard-capped stratified fallback.
  * Guarantees worst-case <5ms combat optimization even with 100+ storage pets.
  */
-function pruneCombatPoolFast(rawItems, slotCount, weaponType, maxTotal, alwaysKeepRawList = []) {
+function pruneCombatPoolFast(rawItems, slotCount, weaponType, maxTotal, alwaysKeepRawList = [], hybridKind = null) {
   const validRaw = rawItems.filter(Boolean);
   if (validRaw.length === 0) return [];
 
-  const parsed = validRaw.map(r => parseItemNumericFast(r, false));
+  const kind = hybridKind || (slotCount === 1 ? 'mount' : 'pet');
+  const parsed = validRaw.map(r => parseItemNumericFast(r, false, kind));
   const activeKeys = weaponType === 'M' ? ACTIVE_COMBAT_KEYS_MELEE : ACTIVE_COMBAT_KEYS_RANGED;
   const alwaysKeepSet = new Set(alwaysKeepRawList.filter(Boolean));
 
@@ -857,11 +1097,13 @@ function pruneCombatPoolFast(rawItems, slotCount, weaponType, maxTotal, alwaysKe
   const byHp = survivors.slice().sort((a, b) => b.baseHp - a.baseHp);
   for (let i = 0; i < Math.min(2, byHp.length); i++) tryAdd(byHp[i]);
 
-  // Fill remaining budget up to maxTotal by overall active roll saturation + base
+  // Fill remaining budget up to maxTotal by scale-invariant active roll saturation + relative base
   if (selected.length < maxTotal) {
     const activeSet = new Set(activeKeys);
+    const maxPoolDmg = Math.max(1.0, ...survivors.map(it => it.baseDmg));
+    const maxPoolHp = Math.max(1.0, ...survivors.map(it => it.baseHp));
     const ranked = survivors.map(it => {
-      let sc = (it.baseDmg / 1000000.0) * 0.25 + (it.baseHp / 5000000.0) * 0.12;
+      let sc = (it.baseDmg / maxPoolDmg) * 0.25 + (it.baseHp / maxPoolHp) * 0.12;
       for (let r = 0; r < it.rolls.length; r++) {
         if (activeSet.has(it.rolls[r].tag)) sc += it.rolls[r].sat;
       }
@@ -898,6 +1140,15 @@ function loadState() {
         appState.player_tech_tree = (data.player_tech_tree && typeof data.player_tech_tree === 'object') ? data.player_tech_tree : null;
         appState.ascension_calc = (data.ascension_calc && typeof data.ascension_calc === 'object') ? data.ascension_calc : null;
         appState.forge_audit_enabled = !!data.forge_audit_enabled;
+        appState.mount_asc_lvl = Math.max(0, Math.min(3, parseInt(data.mount_asc_lvl, 10) || 0));
+        appState.pet_asc_lvl = Math.max(0, Math.min(3, parseInt(data.pet_asc_lvl, 10) || 0));
+        const ct = (data.clan_tech && typeof data.clan_tech === 'object') ? data.clan_tech : {};
+        appState.clan_tech = {
+          mountHp: Math.max(0, Math.min(20, parseInt(ct.mountHp, 10) || 0)),
+          mountDmg: Math.max(0, Math.min(20, parseInt(ct.mountDmg, 10) || 0)),
+          petHp: Math.max(0, Math.min(20, parseInt(ct.petHp, 10) || 0)),
+          petDmg: Math.max(0, Math.min(20, parseInt(ct.petDmg, 10) || 0))
+        };
         appState.locked_slots = Array.isArray(data.locked_slots)
           ? Array.from({ length: 8 }, (_, idx) => Boolean(data.locked_slots[idx]) && Boolean(appState.items[idx]))
           : [false, false, false, false, false, false, false, false];
@@ -923,9 +1174,50 @@ function saveState() {
   localStorage.setItem('forge_master_build_web', JSON.stringify(appState));
 }
 
+// --- Global Mount & Pet Ascension Toggle Controls ---
+
+function syncAscensionToggleUI() {
+  const mLvl = Math.max(0, Math.min(3, parseInt(appState.mount_asc_lvl, 10) || 0));
+  const pLvl = Math.max(0, Math.min(3, parseInt(appState.pet_asc_lvl, 10) || 0));
+
+  for (let lv = 1; lv <= 3; lv++) {
+    const mChk = document.getElementById(`chk-mount-asc-${lv}`);
+    if (mChk) mChk.checked = (mLvl === lv);
+    const pChk = document.getElementById(`chk-pet-asc-${lv}`);
+    if (pChk) pChk.checked = (pLvl === lv);
+  }
+
+  const mPill = document.getElementById('lbl-mount-asc-mult');
+  if (mPill) {
+    const mult = ASCENSION_STAT_MULTIS[mLvl] || 1;
+    mPill.textContent = `${mult.toLocaleString('en-US')}x`;
+    mPill.classList.toggle('is-active', mLvl > 0);
+  }
+  const pPill = document.getElementById('lbl-pet-asc-mult');
+  if (pPill) {
+    const mult = ASCENSION_STAT_MULTIS[pLvl] || 1;
+    pPill.textContent = `${mult.toLocaleString('en-US')}x`;
+    pPill.classList.toggle('is-active', pLvl > 0);
+  }
+}
+
+function setAscensionToggle(kind, lvl, isChecked) {
+  const nextLvl = isChecked ? Math.max(1, Math.min(3, parseInt(lvl, 10) || 0)) : 0;
+  if (kind === 'mount') {
+    appState.mount_asc_lvl = nextLvl;
+  } else {
+    appState.pet_asc_lvl = nextLvl;
+  }
+  syncAscensionToggleUI();
+  saveState();
+  updateUI();
+}
+
 // --- UI Rendering ---
 
 function updateUI() {
+  syncAscensionToggleUI();
+
   const core = computeCoreStats(appState.items);
   const multObj = computeMultipliers(core.stats, core.weaponType, appState.fairy_lvl);
 
@@ -937,8 +1229,12 @@ function updateUI() {
   const matchProg = matchObj.matchPct;
 
   // Desktop Hero stats
-  document.getElementById('lbl-dps').textContent = `REAL DPS: ${realDps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
-  document.getElementById('lbl-hps').textContent = `${realHps.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
+  const lblDps = document.getElementById('lbl-dps');
+  lblDps.textContent = `REAL DPS: ${formatCombatNumber(realDps, 1)}`;
+  lblDps.title = `Exact Real DPS: ${realDps.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
+  const lblHps = document.getElementById('lbl-hps');
+  lblHps.textContent = `${formatCombatNumber(realHps, 1)}`;
+  lblHps.title = `Exact Real HPS: ${realHps.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
   document.getElementById('lbl-mult').textContent = `${multObj.dpsMult.toFixed(1)}x`;
   document.getElementById('lbl-match').textContent = `OPTIMAL BUILD MATCH: ${matchProg.toFixed(1)}% (${matchObj.totalSaturated.toFixed(1)}/24 SLOTS)`;
 
@@ -948,11 +1244,13 @@ function updateUI() {
     breakdownParts.push(`${t.toUpperCase()}: ${b.satSum.toFixed(1)}/${b.required}`);
   }
   document.getElementById('lbl-match').title = `Saturated target slots: ${breakdownParts.join(" | ")}`;
-  document.getElementById('lbl-base-summary').textContent = `BASE DMG: ${core.totalDmg.toLocaleString('en-US', { maximumFractionDigits: 1 })} | TOTAL HP: ${realTotalHp.toLocaleString('en-US', { maximumFractionDigits: 1 })} (+${core.stats.hp.toFixed(1)}%)`;
+  const lblBaseSummary = document.getElementById('lbl-base-summary');
+  lblBaseSummary.textContent = `BASE DMG: ${formatCombatNumber(core.totalDmg, 1)} | TOTAL HP: ${formatCombatNumber(realTotalHp, 1)} (+${core.stats.hp.toFixed(1)}%)`;
+  lblBaseSummary.title = `Base DMG: ${core.totalDmg.toLocaleString('en-US', { maximumFractionDigits: 1 })} | Total HP: ${realTotalHp.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
 
   // Mobile Sticky Header stats
-  document.getElementById('mob-lbl-dps').textContent = `DPS: ${realDps.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
-  document.getElementById('mob-lbl-hps').textContent = `HPS: ${realHps.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
+  document.getElementById('mob-lbl-dps').textContent = `DPS: ${formatCombatNumber(realDps, 1)}`;
+  document.getElementById('mob-lbl-hps').textContent = `HPS: ${formatCombatNumber(realHps, 1)}`;
   document.getElementById('mob-lbl-mult').textContent = `MULT: ${multObj.dpsMult.toFixed(1)}x`;
   document.getElementById('mob-lbl-match').textContent = `MATCH: ${matchProg.toFixed(1)}%`;
 
@@ -1373,8 +1671,8 @@ function getPrunedStoragePools(targetBuildName) {
   for (const v of variants) {
     for (const t in v) allowedTags.add(t);
   }
-  const parsedMounts = mountsRaw.map(parseHybridItemDetails);
-  const parsedPets = petsRaw.map(parseHybridItemDetails);
+  const parsedMounts = mountsRaw.map(m => parseHybridItemDetails(m, true));
+  const parsedPets = petsRaw.map(p => parseHybridItemDetails(p, false));
   const prunedMounts = pruneCandidatesForArchetype(parsedMounts, allowedTags, 10, 6, 2, 1, 10).map(x => x.raw);
   const prunedPets = pruneCandidatesForArchetype(parsedPets, allowedTags, 16, 10, 2, 3, 16).map(x => x.raw);
   return { hasStorage: true, mounts: prunedMounts, pets: prunedPets };
@@ -1495,6 +1793,7 @@ function findBestStorageCoreForTargetPool(itemsArr, lockedArr, targetBuildName, 
   if (!candidateItem && excludeForgeSlot === -1) {
     cacheKey = JSON.stringify([
       itemsArr, lockedArr, targetBuildName, appState.fairy_type, appState.fairy_lvl,
+      appState.mount_asc_lvl, appState.pet_asc_lvl, appState.player_tech_tree, appState.clan_tech,
       appState.mount_storage, appState.pet_storage
     ]);
     if (cacheKey === auditStorageTipCacheKey) {
@@ -1508,8 +1807,8 @@ function findBestStorageCoreForTargetPool(itemsArr, lockedArr, targetBuildName, 
     return null;
   }
 
-  const mountsParsed = storage.mounts.map(r => parseItemNumericFast(r, false));
-  const petsParsed = storage.pets.map(r => parseItemNumericFast(r, false));
+  const mountsParsed = storage.mounts.map(r => parseItemNumericFast(r, false, 'mount'));
+  const petsParsed = storage.pets.map(r => parseItemNumericFast(r, false, 'pet'));
   const mLen = mountsParsed.length;
   const pLen = petsParsed.length;
   if (mLen === 0 || pLen < 3) {
@@ -2308,36 +2607,59 @@ function renderSlotButton(idx, slotAudit = null) {
   }
 
   const { rarity, weapon, cleanStr } = parseItemRarity(raw, isWeapon);
-  const rawParts = cleanStr ? cleanStr.split(",").map(p => p.trim()).filter(Boolean) : [];
-  let substatIdx = 0;
-  const lines = rawParts.map(rawPart => {
-    const displayText = formatDisplayToken(rawPart);
-    const m = rawPart.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
-    let cls = "slot-stat";
-    let inlineStyle = "";
-    let tip = "";
-    // Match against RAW token so flat DMG formatted as "1.3md" never collides with Melee DMG ("md")
-    if (slotAudit && m && MAX_ROLLS[m[2]] !== undefined) {
-      const rInfo = slotAudit.rolls[substatIdx++];
-      if (rInfo) {
-        const pct = Math.round(rInfo.sat * 100);
-        if (rInfo.status === "good") {
-          cls += " audit-good";
-          inlineStyle = ` style="color:#2ecc71; background:rgba(46,204,113,0.18); border-left:3px solid #2ecc71; padding:1px 5px; border-radius:4px; font-weight:700;"`;
-          tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Keep"`;
-        } else if (rInfo.status === "low") {
-          cls += " audit-low";
-          inlineStyle = ` style="color:#f1c40f; background:rgba(241,196,15,0.18); border-left:3px solid #f1c40f; padding:1px 5px; border-radius:4px; font-weight:700;"`;
-          tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Low roll (aim for ≥80%)"`;
-        } else {
-          cls += " audit-bad";
-          inlineStyle = ` style="color:#ff6b6b; background:rgba(231,76,60,0.20); border-left:3px solid #e74c3c; padding:1px 5px; border-radius:4px; font-weight:700;"`;
-          tip = ` title="${rInfo.reason === "excess" ? "Excess roll beyond Target Build cap" : "Off-build stat"} — Replace"`;
+  let lines = "";
+
+  if (isHybrid) {
+    const meta = parseHybridMeta(raw);
+    if (meta.level !== null) {
+      const isMount = (idx === 8);
+      const auto = computeHybridAutoBaseStats(isMount, meta.rarity || "Common", meta.level, meta.petType);
+      const metaLabel = isMount ? `Lv.${meta.level}` : `Lv.${meta.level} • ${PET_TYPE_MULTIS[meta.petType].short}`;
+      const hybridLines = [
+        `<div class="slot-meta-tag">${metaLabel}</div>`,
+        `<div class="slot-stat">${formatMetricValue(auto.baseHp)}h</div>`,
+        `<div class="slot-stat">${formatMetricValue(auto.baseDmg)}d</div>`
+      ];
+      for (const sp of meta.substatParts) {
+        hybridLines.push(`<div class="slot-stat">${formatDisplayToken(sp)}</div>`);
+      }
+      lines = hybridLines.join("");
+    } else {
+      const rawParts = cleanStr ? cleanStr.split(",").map(p => p.trim()).filter(Boolean) : [];
+      lines = rawParts.map(rawPart => `<div class="slot-stat">${formatDisplayToken(rawPart)}</div>`).join("");
+    }
+  } else {
+    const rawParts = cleanStr ? cleanStr.split(",").map(p => p.trim()).filter(Boolean) : [];
+    let substatIdx = 0;
+    lines = rawParts.map(rawPart => {
+      const displayText = formatDisplayToken(rawPart);
+      const m = rawPart.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+      let cls = "slot-stat";
+      let inlineStyle = "";
+      let tip = "";
+      // Match against RAW token so flat DMG formatted as "1.3md" never collides with Melee DMG ("md")
+      if (slotAudit && m && MAX_ROLLS[m[2]] !== undefined) {
+        const rInfo = slotAudit.rolls[substatIdx++];
+        if (rInfo) {
+          const pct = Math.round(rInfo.sat * 100);
+          if (rInfo.status === "good") {
+            cls += " audit-good";
+            inlineStyle = ` style="color:#2ecc71; background:rgba(46,204,113,0.18); border-left:3px solid #2ecc71; padding:1px 5px; border-radius:4px; font-weight:700;"`;
+            tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Keep"`;
+          } else if (rInfo.status === "low") {
+            cls += " audit-low";
+            inlineStyle = ` style="color:#f1c40f; background:rgba(241,196,15,0.18); border-left:3px solid #f1c40f; padding:1px 5px; border-radius:4px; font-weight:700;"`;
+            tip = ` title="${pct}% of max ${STAT_NAMES[rInfo.tag]} — Low roll (aim for ≥80%)"`;
+          } else {
+            cls += " audit-bad";
+            inlineStyle = ` style="color:#ff6b6b; background:rgba(231,76,60,0.20); border-left:3px solid #e74c3c; padding:1px 5px; border-radius:4px; font-weight:700;"`;
+            tip = ` title="${rInfo.reason === "excess" ? "Excess roll beyond Target Build cap" : "Off-build stat"} — Replace"`;
+          }
         }
       }
-    }
-    return `<div class="${cls}"${inlineStyle}${tip}>${displayText}</div>`;
-  }).join("");
+      return `<div class="${cls}"${inlineStyle}${tip}>${displayText}</div>`;
+    }).join("");
+  }
 
   let auditHintHtml = "";
   if (slotAudit) {
@@ -2530,9 +2852,71 @@ function readSubstatPairTokens(prefix) {
   return tokens;
 }
 
+function buildHybridAutoPreviewHtml(isMount, rarity, levelVal, petType, isLegacyWarning = false) {
+  const lvlRaw = parseInt(levelVal, 10);
+  const lvl = isNaN(lvlRaw) ? 1 : Math.max(1, Math.min(100, lvlRaw));
+  const auto = computeHybridAutoBaseStats(isMount, rarity || "Common", lvl, petType || "Balanced");
+  const typeText = !isMount
+    ? `${auto.typeMulti.label} (${auto.typeMulti.dmg.toFixed(1)}x DMG / ${auto.typeMulti.hp.toFixed(1)}x HP) • `
+    : "";
+  const persHp = auto.persHpPct.toFixed(0);
+  const persDmg = auto.persDmgPct.toFixed(0);
+  const clanHp = auto.clanHpPct.toFixed(0);
+  const clanDmg = auto.clanDmgPct.toFixed(0);
+  const ascLabel = auto.ascLvl > 0
+    ? `ASC ${auto.ascLvl} (${auto.ascMult.toLocaleString('en-US')}x)`
+    : `ASC 0 (1x)`;
+  const legacyNote = isLegacyWarning
+    ? `<div class="auto-preview-sub" style="color:#f1c40f; margin-top:4px;">ℹ️ Legacy flat HP/DMG item detected — set Level (1–100) and Save to migrate to auto-scaling.</div>`
+    : "";
+
+  return `
+    <div class="auto-preview-main">⚡ Auto Base Stats: ${formatMetricValue(auto.baseHp)} HP | ${formatMetricValue(auto.baseDmg)} DMG</div>
+    <div class="auto-preview-sub">
+      Lv.${lvl} • ${typeText}Tech: (+${persHp}% / +${persDmg}%) × Clan: (+${clanHp}% / +${clanDmg}%) • ${ascLabel}
+    </div>
+    ${legacyNote}
+  `;
+}
+
+let calibHybridLegacyFlag = false;
+
+function updateCalibAutoStatsPreview() {
+  if (currentCalibrationSlot === null || currentCalibrationSlot < 8) return;
+  const previewEl = document.getElementById('calib-auto-stats-preview');
+  if (!previewEl) return;
+  const isMount = (currentCalibrationSlot === 8);
+  const rarity = document.getElementById('calib-rarity-select').value || "Common";
+  const lvlInp = document.getElementById('inp-calib-lvl');
+  const petTypeSel = document.getElementById('sel-calib-pet-type');
+  const lvlStr = lvlInp ? lvlInp.value.trim() : "";
+
+  if (lvlStr === "") {
+    previewEl.classList.remove('is-legacy-warn');
+    previewEl.innerHTML = `<div class="auto-preview-sub">Slot cleared — enter Level (1–100) to calculate stats, or click <b>Save to Build</b> to leave empty.</div>`;
+    return;
+  }
+
+  previewEl.classList.toggle('is-legacy-warn', calibHybridLegacyFlag);
+  previewEl.innerHTML = buildHybridAutoPreviewHtml(
+    isMount,
+    rarity,
+    lvlStr,
+    petTypeSel ? petTypeSel.value : "Balanced",
+    calibHybridLegacyFlag
+  );
+}
+
 function clearCalibrationForm() {
-  document.getElementById('inp-calib-h').value = "";
-  document.getElementById('inp-calib-d').value = "";
+  const inpH = document.getElementById('inp-calib-h');
+  const inpD = document.getElementById('inp-calib-d');
+  const inpLvl = document.getElementById('inp-calib-lvl');
+  const selPetType = document.getElementById('sel-calib-pet-type');
+  if (inpH) inpH.value = "";
+  if (inpD) inpD.value = "";
+  if (inpLvl) inpLvl.value = "";
+  if (selPetType) selPetType.value = "Balanced";
+  calibHybridLegacyFlag = false;
   const sel1 = document.getElementById('sel-calib-sub-1');
   const sel2 = document.getElementById('sel-calib-sub-2');
   const inp1 = document.getElementById('inp-calib-sub-1');
@@ -2542,6 +2926,9 @@ function clearCalibrationForm() {
   if (inp1) inp1.value = "";
   if (inp2) inp2.value = "";
   syncSubstatPairControls('calib');
+  if (currentCalibrationSlot !== null && currentCalibrationSlot >= 8) {
+    updateCalibAutoStatsPreview();
+  }
   const simRes = document.getElementById('sim-swap-result');
   if (simRes) simRes.innerHTML = "";
 }
@@ -2551,20 +2938,25 @@ function openCalibrationModal(idx) {
   const modal = document.getElementById('calibration-modal');
   const isWeapon = (idx === 5);
   const isHybrid = (idx >= 8);
+  const isMount = (idx === 8);
 
   let title = `Slot ${idx + 1}`;
   if (isWeapon) title = "Slot 6 (WEAPON)";
-  else if (idx === 8) title = "MOUNT Slot";
+  else if (isMount) title = "MOUNT Slot";
   else if (idx >= 9) title = `PET ${idx - 8} Slot`;
   document.getElementById('calib-modal-title').textContent = `Calibration - ${title}`;
 
   // Weapon controls
   const wpSection = document.getElementById('calib-weapon-toggle');
-  if (isWeapon) {
-    wpSection.classList.remove('hidden');
-  } else {
-    wpSection.classList.add('hidden');
-  }
+  wpSection.classList.toggle('hidden', !isWeapon);
+
+  // Toggle Forge Base HP/DMG vs Mount/Pet Level+Type controls
+  const forgeBaseGroup = document.getElementById('calib-forge-base-inputs');
+  const hybridLvlGroup = document.getElementById('calib-hybrid-level-inputs');
+  const petTypeGroup = document.getElementById('calib-pet-type-group');
+  if (forgeBaseGroup) forgeBaseGroup.classList.toggle('hidden', isHybrid);
+  if (hybridLvlGroup) hybridLvlGroup.classList.toggle('hidden', !isHybrid);
+  if (petTypeGroup) petTypeGroup.classList.toggle('hidden', isMount);
 
   // Parse existing data
   const raw = appState.items[idx] || "";
@@ -2584,27 +2976,45 @@ function openCalibrationModal(idx) {
   }).join("");
 
   raritySelect.innerHTML = optionsHtml;
-  raritySelect.value = loadedRarity || (isHybrid ? "Common" : (Object.keys(ITEM_RARITIES)[0]));
+  raritySelect.value = (loadedRarity && raritiesObj[loadedRarity])
+    ? loadedRarity
+    : (isHybrid ? "Common" : Object.keys(ITEM_RARITIES)[0]);
 
   setWeaponButtonActive(loadedWeapon || "R");
 
   // Reset Base HP & Base DMG fields
   document.getElementById('inp-calib-h').value = "";
   document.getElementById('inp-calib-d').value = "";
+  calibHybridLegacyFlag = false;
 
-  // Populate Base HP & Base DMG
-  const parts = cleanStr.split(",").map(p => p.trim());
-  for (const p of parts) {
-    const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
-    if (m) {
-      const val = parseFloat(m[1]);
-      const tag = m[2];
-      if (['h', 'kh', 'mh'].includes(tag)) {
-        const mult = tag === 'mh' ? 1000000.0 : (tag === 'kh' ? 1000.0 : 1.0);
-        document.getElementById('inp-calib-h').value = formatMetricValue(val * mult);
-      } else if (['d', 'kd'].includes(tag)) {
-        const mult = tag === 'kd' ? 1000.0 : 1.0;
-        document.getElementById('inp-calib-d').value = formatMetricValue(val * mult);
+  if (isHybrid) {
+    const meta = parseHybridMeta(raw);
+    const inpLvl = document.getElementById('inp-calib-lvl');
+    const selPetType = document.getElementById('sel-calib-pet-type');
+    if (meta.level !== null) {
+      if (inpLvl) inpLvl.value = String(meta.level);
+      if (selPetType) selPetType.value = meta.petType;
+    } else {
+      if (inpLvl) inpLvl.value = "1";
+      if (selPetType) selPetType.value = "Balanced";
+      if (raw && meta.hasLegacyBase) calibHybridLegacyFlag = true;
+    }
+    updateCalibAutoStatsPreview();
+  } else {
+    // Populate Base HP & Base DMG for Forge Slots 1-8
+    const parts = cleanStr.split(",").map(p => p.trim());
+    for (const p of parts) {
+      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
+      if (m) {
+        const val = parseFloat(m[1]);
+        const tag = m[2];
+        if (['h', 'kh', 'mh', 'bh', 'th'].includes(tag)) {
+          const mult = tag === 'th' ? 1e12 : (tag === 'bh' ? 1e9 : (tag === 'mh' ? 1e6 : (tag === 'kh' ? 1e3 : 1.0)));
+          document.getElementById('inp-calib-h').value = formatMetricValue(val * mult);
+        } else if (['d', 'kd', 'bd', 'td'].includes(tag)) {
+          const mult = tag === 'td' ? 1e12 : (tag === 'bd' ? 1e9 : (tag === 'kd' ? 1e3 : 1.0));
+          document.getElementById('inp-calib-d').value = formatMetricValue(val * mult);
+        }
       }
     }
   }
@@ -2629,9 +3039,30 @@ function setWeaponButtonActive(type) {
 }
 
 function constructItemStringFromCalibrationForm(isWeapon, isHybrid) {
+  const substatTokens = readSubstatPairTokens('calib');
+
+  if (isHybrid) {
+    const isMount = (currentCalibrationSlot === 8);
+    const inpLvl = document.getElementById('inp-calib-lvl');
+    const lvlStr = inpLvl ? inpLvl.value.trim() : "";
+    if (!lvlStr && substatTokens.length === 0) {
+      return "";
+    }
+    const lvl = Math.max(1, Math.min(100, parseInt(lvlStr, 10) || 1));
+    const rarity = document.getElementById('calib-rarity-select').value || "Common";
+    const parts = [rarity];
+    if (!isMount) {
+      const petTypeSel = document.getElementById('sel-calib-pet-type');
+      const petType = (petTypeSel && PET_TYPE_MULTIS[petTypeSel.value]) ? petTypeSel.value : "Balanced";
+      parts.push(petType);
+    }
+    parts.push(`Lv${lvl}`);
+    parts.push(...substatTokens);
+    return parts.join(", ");
+  }
+
   const hVal = parseMetricValue(document.getElementById('inp-calib-h').value);
   const dVal = parseMetricValue(document.getElementById('inp-calib-d').value);
-  const substatTokens = readSubstatPairTokens('calib');
 
   if (hVal <= 0 && dVal <= 0 && substatTokens.length === 0) {
     return "";
@@ -2698,9 +3129,9 @@ function generateBuildSwapsHtml(combo, currentSlot) {
     swapsHtml += `
       <div class="swap-item">
         <span class="swap-type">Mount</span>
-        <span class="swap-old">${formatItemSummary(currentMount)}</span>
+        <span class="swap-old">${formatItemSummary(currentMount, true)}</span>
         <span class="swap-arrow">➔</span>
-        <span class="swap-new">${formatItemSummary(winningMount)}</span>
+        <span class="swap-new">${formatItemSummary(winningMount, true)}</span>
       </div>
     `;
   }
@@ -2713,9 +3144,9 @@ function generateBuildSwapsHtml(combo, currentSlot) {
       swapsHtml += `
         <div class="swap-item">
           <span class="swap-type">Pet</span>
-          <span class="swap-old">${formatItemSummary(oldP)}</span>
+          <span class="swap-old">${formatItemSummary(oldP, false)}</span>
           <span class="swap-arrow">➔</span>
-          <span class="swap-new">${formatItemSummary(newP)}</span>
+          <span class="swap-new">${formatItemSummary(newP, false)}</span>
         </div>
       `;
     }
@@ -2990,7 +3421,7 @@ function renderGodrollSectionHtml(godrollEval, currDps, currHps, slotIdx) {
       </div>
       <div class="verdict-stats">
         <div><strong>Endgame Rolls:</strong> ${rollBreakdown} &rarr; <b>${(godrollEval.avgSat * 100).toFixed(1)}% Avg</b></div>
-        <div><strong>Immediate Impact:</strong> ${c.dps.toLocaleString('en-US', { maximumFractionDigits: 1 })} DPS (${dpsSign}${dpsDiff.toFixed(1)}%) | Mult: ${c.mult.toFixed(2)}x | LS: ${c.ls.toFixed(1)}% | Match: ${c.matchPct.toFixed(1)}%</div>
+        <div><strong>Immediate Impact:</strong> ${formatCombatNumber(c.dps, 1)} DPS (${dpsSign}${dpsDiff.toFixed(1)}%) | Mult: ${c.mult.toFixed(2)}x | LS: ${c.ls.toFixed(1)}% | Match: ${c.matchPct.toFixed(1)}%</div>
       </div>
       <div class="godroll-insight-box">
         <div>🎯 ${poolAfterText}</div>
@@ -3029,13 +3460,13 @@ function runUnifiedSwapSimulation() {
   // 3. Candidate Mounts (Pareto-pruned & pre-parsed ONCE)
   let candidateMounts = [];
   if (currentCalibrationSlot === 8) {
-    candidateMounts = [parseItemNumericFast(testItemStr, false)];
+    candidateMounts = [parseItemNumericFast(testItemStr, false, 'mount')];
   } else {
     const rawStorageMounts = appState.mount_storage.filter(Boolean);
     if (rawStorageMounts.length > 0) {
-      candidateMounts = pruneCombatPoolFast(rawStorageMounts, 1, fb.weaponType, 12, [tempBuild[8]]);
+      candidateMounts = pruneCombatPoolFast(rawStorageMounts, 1, fb.weaponType, 12, [tempBuild[8]], 'mount');
     } else {
-      candidateMounts = [parseItemNumericFast(tempBuild[8] || "", false)];
+      candidateMounts = [parseItemNumericFast(tempBuild[8] || "", false, 'mount')];
     }
   }
 
@@ -3069,10 +3500,10 @@ function runUnifiedSwapSimulation() {
   }
 
   // Evaluate unswapped candidate first
-  const initM = parseItemNumericFast(tempBuild[8] || "", false);
-  const initP0 = parseItemNumericFast(tempBuild[9] || "", false);
-  const initP1 = parseItemNumericFast(tempBuild[10] || "", false);
-  const initP2 = parseItemNumericFast(tempBuild[11] || "", false);
+  const initM = parseItemNumericFast(tempBuild[8] || "", false, 'mount');
+  const initP0 = parseItemNumericFast(tempBuild[9] || "", false, 'pet');
+  const initP1 = parseItemNumericFast(tempBuild[10] || "", false, 'pet');
+  const initP2 = parseItemNumericFast(tempBuild[11] || "", false, 'pet');
   const initMet = evalCombatMetricsFast(
     fb.baseDmg + initM.baseDmg + initP0.baseDmg + initP1.baseDmg + initP2.baseDmg,
     fb.baseHp + initM.baseHp + initP0.baseHp + initP1.baseHp + initP2.baseHp,
@@ -3103,8 +3534,8 @@ function runUnifiedSwapSimulation() {
         if (!rawPetPool.includes(sp)) rawPetPool.push(sp);
       }
     }
-    const otherPets = pruneCombatPoolFast(rawPetPool, 2, fb.weaponType, 28, [tempBuild[9], tempBuild[10], tempBuild[11]]);
-    const testPet = parseItemNumericFast(testItemStr, false);
+    const otherPets = pruneCombatPoolFast(rawPetPool, 2, fb.weaponType, 28, [tempBuild[9], tempBuild[10], tempBuild[11]], 'pet');
+    const testPet = parseItemNumericFast(testItemStr, false, 'pet');
     const opLen = otherPets.length;
 
     for (let mi = 0; mi < candidateMounts.length; mi++) {
@@ -3168,7 +3599,7 @@ function runUnifiedSwapSimulation() {
         if (!rawPetPool.includes(sp)) rawPetPool.push(sp);
       }
     }
-    const petsParsed = pruneCombatPoolFast(rawPetPool, 3, fb.weaponType, 24, [tempBuild[9], tempBuild[10], tempBuild[11]]);
+    const petsParsed = pruneCombatPoolFast(rawPetPool, 3, fb.weaponType, 24, [tempBuild[9], tempBuild[10], tempBuild[11]], 'pet');
     const pLen = petsParsed.length;
 
     for (let mi = 0; mi < candidateMounts.length; mi++) {
@@ -3302,8 +3733,8 @@ function runUnifiedSwapSimulation() {
           <span class="verdict-diff">${safeDpsSign}${safeDpsDiff.toFixed(1)}% DPS</span>
         </div>
         <div class="verdict-stats">
-          <div><strong>New Real DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
-          <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestSafe.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${safeHpsSign}${safeHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
+          <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} (Current: ${formatCombatNumber(currDps, 1)})</div>
+          <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestSafe.hps, 1)} (${safeHpsSign}${safeHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
           <div><strong>Immediate Quality:</strong> ${safeQuality.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
         </div>
         ${safeSwapsHtml}
@@ -3318,8 +3749,8 @@ function runUnifiedSwapSimulation() {
         </div>
         <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
         <div class="verdict-stats">
-          <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
-          <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
+          <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestRisk.dps, 1)} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
+          <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestRisk.hps, 1)} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
           <div><strong>Immediate Quality:</strong> ${riskQuality.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestRisk.matchPct.toFixed(1)}%</div>
         </div>
         ${riskSwapsHtml}
@@ -3344,8 +3775,8 @@ function runUnifiedSwapSimulation() {
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
           <div class="verdict-stats">
-            <div><strong>New Real DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (was ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
-            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestSafe.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
+            <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} (was ${formatCombatNumber(currDps, 1)})</div>
+            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestSafe.hps, 1)} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
             <div><strong>Immediate Quality:</strong> ${itemQual.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
           </div>
           ${swapsHtml}
@@ -3360,7 +3791,7 @@ function runUnifiedSwapSimulation() {
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
           <div class="verdict-stats">
-            <div><strong>Best Possible DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
+            <div><strong>Best Possible DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} (Current: ${formatCombatNumber(currDps, 1)})</div>
             <div><strong>Immediate Quality:</strong> ${itemQual.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
             <div><strong>Reason:</strong> New item results in a weaker build right now (${dpsSign}${dpsDiff.toFixed(1)}% DPS).${godrollEval.status === "godroll" ? " See Long-Term Godroll card above if you want to lock it for Endgame." : " Storage pets & mount cannot compensate for the stat loss."}</div>
           </div>
@@ -3387,8 +3818,8 @@ function runUnifiedSwapSimulation() {
           </div>
           <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
-            <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (was ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
-            <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
+            <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestRisk.dps, 1)} (was ${formatCombatNumber(currDps, 1)})</div>
+            <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestRisk.hps, 1)} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
             <div><strong>Immediate Quality:</strong> ${itemQual.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestRisk.matchPct.toFixed(1)}%</div>
           </div>
           ${swapsHtml}
@@ -3404,7 +3835,7 @@ function runUnifiedSwapSimulation() {
           </div>
           <div class="risk-warning-banner">⚠️ LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
-            <div><strong>Best Possible DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
+            <div><strong>Best Possible DPS:</strong> ${formatCombatNumber(bestRisk.dps, 1)} (Current: ${formatCombatNumber(currDps, 1)})</div>
             <div><strong>Immediate Quality:</strong> ${itemQual.toFixed(1)}% | <strong>Optimal Build Match:</strong> ${bestRisk.matchPct.toFixed(1)}%</div>
             <div><strong>Reason:</strong> New item results in a weaker build right now (${dpsSign}${dpsDiff.toFixed(1)}% DPS) even when dropping Lifesteal below 30%.${godrollEval.status === "godroll" ? " See Long-Term Godroll card above if you want to lock it for Endgame." : ""}</div>
           </div>
@@ -3521,10 +3952,23 @@ function renderStorageLists() {
 }
 
 function createStorageItemRow(itemStr, idx, isMount) {
-  const { rarity, cleanStr } = parseItemRarity(itemStr, false);
-  const formatted = formatDisplayItemString(cleanStr || itemStr);
-  const rCfg = rarity && PET_RARITIES[rarity] ? PET_RARITIES[rarity] : (rarity && ALL_RARITIES_MAP[rarity.toLowerCase()] ? ALL_RARITIES_MAP[rarity.toLowerCase()] : { color: '#bdc3c7', name: rarity || 'Common' });
+  const meta = parseHybridMeta(itemStr || "");
+  const rarity = meta.rarity;
+  const rCfg = rarity && PET_RARITIES[rarity]
+    ? PET_RARITIES[rarity]
+    : (rarity && ALL_RARITIES_MAP[rarity.toLowerCase()] ? ALL_RARITIES_MAP[rarity.toLowerCase()] : { color: '#bdc3c7', name: rarity || 'Common' });
   const badge = `<span class="rarity-badge" style="background:${rCfg.color}; color:#121217; margin-right:6px;">${rCfg.name.toUpperCase()}</span>`;
+
+  let formatted = "";
+  if (meta.level !== null) {
+    const auto = computeHybridAutoBaseStats(isMount, rCfg.name, meta.level, meta.petType);
+    const typeTag = !isMount ? ` • ${PET_TYPE_MULTIS[meta.petType].short}` : "";
+    const metaTag = `<span class="slot-meta-tag" style="margin-right:6px; margin-bottom:0;">Lv.${meta.level}${typeTag}</span>`;
+    const statParts = [`${formatMetricValue(auto.baseHp)}h`, `${formatMetricValue(auto.baseDmg)}d`, ...meta.substatParts.map(formatDisplayToken)];
+    formatted = `${metaTag}${statParts.join(", ")}`;
+  } else {
+    formatted = formatDisplayItemString(meta.cleanStr || itemStr);
+  }
 
   return `
     <div class="storage-row" style="border-left: 4px solid ${rCfg.color};">
@@ -3549,15 +3993,33 @@ function deleteStorageItem(idx, isMount) {
   renderStorageLists();
 }
 
+function updateStorageAutoStatsPreview() {
+  if (!currentStorageItem) return;
+  const previewEl = document.getElementById('storage-auto-stats-preview');
+  if (!previewEl) return;
+  const isMount = !!currentStorageItem.isMount;
+  const rarity = document.getElementById('storage-rarity-select').value || "Common";
+  const inpLvl = document.getElementById('inp-storage-lvl');
+  const selType = document.getElementById('sel-storage-pet-type');
+  const isLegacy = !!currentStorageItem.isLegacy;
+
+  previewEl.classList.toggle('is-legacy-warn', isLegacy);
+  previewEl.innerHTML = buildHybridAutoPreviewHtml(
+    isMount,
+    rarity,
+    inpLvl ? inpLvl.value : "1",
+    selType ? selType.value : "Balanced",
+    isLegacy
+  );
+}
+
 function openStorageItemEdit(idx, isMount) {
-  currentStorageItem = { idx, isMount };
   const isEdit = idx !== null;
   const itemType = isMount ? "Mount" : "Pet";
   document.getElementById('storage-item-modal-title').textContent = `${isEdit ? "Edit" : "Add"} ${itemType}`;
 
-  // Reset Base HP & Base DMG inputs
-  document.getElementById('inp-storage-h').value = "";
-  document.getElementById('inp-storage-d').value = "";
+  const petTypeGroup = document.getElementById('storage-pet-type-group');
+  if (petTypeGroup) petTypeGroup.classList.toggle('hidden', isMount);
 
   // Populate pet rarities
   const raritySelect = document.getElementById('storage-rarity-select');
@@ -3567,47 +4029,49 @@ function openStorageItemEdit(idx, isMount) {
   }).join("");
   raritySelect.value = "Common";
 
+  const inpLvl = document.getElementById('inp-storage-lvl');
+  const selPetType = document.getElementById('sel-storage-pet-type');
+  if (inpLvl) inpLvl.value = "1";
+  if (selPetType) selPetType.value = "Balanced";
+
   let loadedCleanStr = "";
+  let isLegacy = false;
   if (isEdit) {
     const raw = isMount ? appState.mount_storage[idx] : appState.pet_storage[idx];
-    const { rarity: loadedRarity, cleanStr } = parseItemRarity(raw || "", false);
-    loadedCleanStr = cleanStr;
-    if (loadedRarity && PET_RARITIES[loadedRarity]) {
-      raritySelect.value = loadedRarity;
+    const meta = parseHybridMeta(raw || "");
+    loadedCleanStr = meta.cleanStr;
+    if (meta.rarity && PET_RARITIES[meta.rarity]) {
+      raritySelect.value = meta.rarity;
     }
-    const parts = cleanStr.split(",").map(p => p.trim());
-    for (const p of parts) {
-      const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
-      if (m) {
-        const val = parseFloat(m[1]);
-        const tag = m[2];
-        if (['h', 'kh', 'mh'].includes(tag)) {
-          const mult = tag === 'mh' ? 1000000.0 : (tag === 'kh' ? 1000.0 : 1.0);
-          document.getElementById('inp-storage-h').value = formatMetricValue(val * mult);
-        } else if (['d', 'kd'].includes(tag)) {
-          const mult = tag === 'kd' ? 1000.0 : 1.0;
-          document.getElementById('inp-storage-d').value = formatMetricValue(val * mult);
-        }
-      }
+    if (meta.level !== null) {
+      if (inpLvl) inpLvl.value = String(meta.level);
+      if (selPetType) selPetType.value = meta.petType;
+    } else if (raw && meta.hasLegacyBase) {
+      isLegacy = true;
     }
   }
 
+  currentStorageItem = { idx, isMount, isLegacy };
   setSubstatPairFromCleanStr('storage', loadedCleanStr);
+  updateStorageAutoStatsPreview();
   document.getElementById('storage-item-modal').classList.remove('hidden');
 }
 
 function saveStorageItem() {
+  if (!currentStorageItem) return;
   const parts = [];
-  const rarity = document.getElementById('storage-rarity-select').value;
-  if (rarity && PET_RARITIES[rarity]) {
-    parts.push(rarity);
+  const rarity = document.getElementById('storage-rarity-select').value || "Common";
+  parts.push(PET_RARITIES[rarity] ? rarity : "Common");
+
+  if (!currentStorageItem.isMount) {
+    const selPetType = document.getElementById('sel-storage-pet-type');
+    const petType = (selPetType && PET_TYPE_MULTIS[selPetType.value]) ? selPetType.value : "Balanced";
+    parts.push(petType);
   }
 
-  const hVal = parseMetricValue(document.getElementById('inp-storage-h').value);
-  if (hVal > 0) parts.push(`${Math.round(hVal)}h`);
-
-  const dVal = parseMetricValue(document.getElementById('inp-storage-d').value);
-  if (dVal > 0) parts.push(`${Math.round(dVal)}d`);
+  const inpLvl = document.getElementById('inp-storage-lvl');
+  const lvl = Math.max(1, Math.min(100, parseInt(inpLvl ? inpLvl.value : "1", 10) || 1));
+  parts.push(`Lv${lvl}`);
 
   parts.push(...readSubstatPairTokens('storage'));
 
@@ -3662,8 +4126,8 @@ function runStorageOptimization() {
   const isRanged = fb.weaponType === 'R';
   const fp = makeFairyFastParams(appState.fairy_lvl, appState.fairy_type);
 
-  const mountsParsed = pruneCombatPoolFast(mounts, 1, fb.weaponType, 12, [appState.items[8]]);
-  const petsParsed = pruneCombatPoolFast(pets, 3, fb.weaponType, 24, [appState.items[9], appState.items[10], appState.items[11]]);
+  const mountsParsed = pruneCombatPoolFast(mounts, 1, fb.weaponType, 12, [appState.items[8]], 'mount');
+  const petsParsed = pruneCombatPoolFast(pets, 3, fb.weaponType, 24, [appState.items[9], appState.items[10], appState.items[11]], 'pet');
   const mLen = mountsParsed.length;
   const pLen = petsParsed.length;
 
@@ -3763,8 +4227,8 @@ function runStorageOptimization() {
             <span class="verdict-diff">${safeDpsSign}${safeDpsDiff.toFixed(1)}% DPS</span>
           </div>
           <div class="verdict-stats">
-            <div><strong>New Real DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
-            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestSafe.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${safeHpsSign}${safeHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
+            <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} (Current: ${formatCombatNumber(currDps, 1)})</div>
+            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestSafe.hps, 1)} (${safeHpsSign}${safeHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
             <div><strong>Optimal Build Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
           </div>
           ${safeSwapsHtml}
@@ -3779,8 +4243,8 @@ function runStorageOptimization() {
           </div>
           <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
           <div class="verdict-stats">
-            <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
-            <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
+            <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestRisk.dps, 1)} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
+            <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestRisk.hps, 1)} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
             <div><strong>Optimal Build Match:</strong> ${bestRisk.matchPct.toFixed(1)}%</div>
           </div>
           ${riskSwapsHtml}
@@ -3822,8 +4286,8 @@ function runStorageOptimization() {
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
           <div class="verdict-stats">
-            <div><strong>New Real DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (Current: ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })})</div>
-            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestSafe.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
+            <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} (Current: ${formatCombatNumber(currDps, 1)})</div>
+            <div><strong>Multiplier:</strong> ${bestSafe.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestSafe.hps, 1)} (${hpsSign}${hpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestSafe.ls.toFixed(1)}%</div>
             <div><strong>Optimal Build Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
           </div>
           ${safeSwapsHtml}
@@ -3842,8 +4306,8 @@ function runStorageOptimization() {
             <span class="verdict-diff">${dpsSign}${dpsDiff.toFixed(1)}% DPS</span>
           </div>
           <div class="verdict-stats">
-            <div><strong>Current DPS:</strong> ${currDps.toLocaleString('en-US', { maximumFractionDigits: 1 })} | <strong>Mult:</strong> ${currMultObj.dpsMult.toFixed(2)}x | <strong>LS:</strong> ${currCore.stats.ls.toFixed(1)}%</div>
-            <div><strong>Best Storage DPS:</strong> ${bestSafe.dps.toLocaleString('en-US', { maximumFractionDigits: 1 })} | <strong>Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
+            <div><strong>Current DPS:</strong> ${formatCombatNumber(currDps, 1)} | <strong>Mult:</strong> ${currMultObj.dpsMult.toFixed(2)}x | <strong>LS:</strong> ${currCore.stats.ls.toFixed(1)}%</div>
+            <div><strong>Best Storage DPS:</strong> ${formatCombatNumber(bestSafe.dps, 1)} | <strong>Match:</strong> ${bestSafe.matchPct.toFixed(1)}%</div>
             <div>Storage pets & mount cannot beat your currently equipped loadout.</div>
           </div>
           ${safeSwapsHtml}
@@ -3872,8 +4336,8 @@ function runStorageOptimization() {
         </div>
         <div class="risk-warning-banner">\u26A0\uFE0F LIFESTEAL BELOW 30% — TAKE AT YOUR OWN RISK (${bestRisk.ls.toFixed(1)}%)</div>
         <div class="verdict-stats">
-          <div><strong>New Real DPS:</strong> ${bestRisk.dps.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
-          <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${bestRisk.hps.toLocaleString('en-US', { maximumFractionDigits: 1 })} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
+          <div><strong>New Real DPS:</strong> ${formatCombatNumber(bestRisk.dps, 1)} (${riskDpsSign}${riskDpsDiff.toFixed(1)}% vs Current)</div>
+          <div><strong>Multiplier:</strong> ${bestRisk.mult.toFixed(2)}x | <strong>HPS:</strong> ${formatCombatNumber(bestRisk.hps, 1)} (${riskHpsSign}${riskHpsDiff.toFixed(1)}%) | <strong>LS:</strong> ${bestRisk.ls.toFixed(1)}%</div>
           <div><strong>Optimal Build Match:</strong> ${bestRisk.matchPct.toFixed(1)}%</div>
         </div>
         ${riskSwapsHtml}
@@ -3928,10 +4392,12 @@ let lastAdvisorResults = [];
 /**
  * Parses a single Mount or Pet item string into its rarity, base HP/DMG, and substat rolls.
  */
-function parseHybridItemDetails(rawStr) {
+function parseHybridItemDetails(rawStr, isMount = false) {
   const { rarity, cleanStr } = parseItemRarity(rawStr || "", false);
   let baseHp = 0.0;
   let baseDmg = 0.0;
+  let hybridLevel = null;
+  let hybridPetType = "Balanced";
   const substats = [];
 
   if (cleanStr) {
@@ -3939,22 +4405,42 @@ function parseHybridItemDetails(rawStr) {
     for (let p of parts) {
       p = p.toLowerCase();
       if (!p || p === "0") continue;
+      const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
+      if (lvMatch) {
+        hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (p === "balanced" || p === "damage" || p === "health") {
+        hybridPetType = p.charAt(0).toUpperCase() + p.slice(1);
+        continue;
+      }
       const m = p.match(/^([0-9.]+)([a-z]+)$/);
       if (!m) continue;
       let val = parseFloat(m[1]);
       const tag = m[2];
       if (tag === "h") baseHp += val;
-      else if (tag === "kh") baseHp += val * 1000.0;
-      else if (tag === "mh") baseHp += val * 1000000.0;
+      else if (tag === "kh") baseHp += val * 1e3;
+      else if (tag === "mh") baseHp += val * 1e6;
+      else if (tag === "bh") baseHp += val * 1e9;
+      else if (tag === "th") baseHp += val * 1e12;
       else if (tag === "d") baseDmg += val;
-      else if (tag === "kd") baseDmg += val * 1000.0;
+      else if (tag === "kd") baseDmg += val * 1e3;
+      else if (tag === "bd") baseDmg += val * 1e9;
+      else if (tag === "td") baseDmg += val * 1e12;
       else if (STAT_NAMES[tag] !== undefined) {
         if (ITEM_CAPS[tag] && val > ITEM_CAPS[tag]) val = ITEM_CAPS[tag];
         substats.push({ tag, val });
       }
     }
   }
-  return { raw: rawStr, rarity: rarity || "Common", baseHp, baseDmg, substats };
+
+  if (hybridLevel !== null) {
+    const auto = computeHybridAutoBaseStats(isMount, rarity || "Common", hybridLevel, hybridPetType);
+    baseHp = auto.baseHp;
+    baseDmg = auto.baseDmg;
+  }
+
+  return { raw: rawStr, rarity: rarity || "Common", level: hybridLevel, petType: hybridPetType, baseHp, baseDmg, substats };
 }
 
 /**
@@ -4020,8 +4506,14 @@ function pruneCandidatesForArchetype(parsedList, allowedTagsSet, exactLimit, top
   if (survivorItems.length <= exactLimit) return survivorItems;
 
   const hardCap = Math.max(maxTotal || exactLimit, slotCount);
+  let maxPoolHp = 1.0;
+  let maxPoolDmg = 1.0;
+  for (let i = 0; i < survivorItems.length; i++) {
+    if (survivorItems[i].baseHp > maxPoolHp) maxPoolHp = survivorItems[i].baseHp;
+    if (survivorItems[i].baseDmg > maxPoolDmg) maxPoolDmg = survivorItems[i].baseDmg;
+  }
   const scored = survivorItems.map(item => {
-    let score = (item.baseHp / 5000000.0) * 0.05 + (item.baseDmg / 1000000.0) * 0.05;
+    let score = (item.baseHp / maxPoolHp) * 0.05 + (item.baseDmg / maxPoolDmg) * 0.05;
     for (const r of item.substats) {
       if (allowedTagsSet.has(r.tag)) {
         score += Math.min(r.val / (MAX_ROLLS[r.tag] || 1.0), 1.0);
@@ -4179,15 +4671,16 @@ function evaluateComboAgainstVariant(comboItems, variantSlots, archSpec, evalFai
     altMult = computeMultipliers(vCore.stats, vCore.weaponType, evalFairyLvl, "Lora");
   }
 
-  // Subtle base-stat role tie-breaker (Tank Base HP for Bruiser/Anti-Mira, Base DMG for Crit/Flex)
+  // Subtle scale-invariant base-stat role tie-breaker (works cleanly across ASC 0..3)
   let baseBonus = 0.0;
   if (archSpec.fairy === "Tira" || archSpec.name.includes("Anti-Mira")) {
-    baseBonus = Math.min(baseHp / 15000000.0, 1.0) * 1.5;
+    baseBonus = Math.min(Math.log10(Math.max(1.0, baseHp)) / 12.0, 1.0) * 1.5;
   } else {
-    baseBonus = Math.min(baseDmg / 3000000.0, 1.0) * 1.2;
+    baseBonus = Math.min(Math.log10(Math.max(1.0, baseDmg)) / 11.0, 1.0) * 1.2;
   }
 
-  const comboPickScore = (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedRolls.length * 4.0) + (simDps / 1e8) + (baseHp / 1e8);
+  const comboPickScore = (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedRolls.length * 4.0)
+    + (Math.log10(Math.max(1.0, simDps)) * 0.15) + (Math.log10(Math.max(1.0, baseHp)) * 0.10);
   const advisorScore = (synergyPct * 0.86) + (purityPct * 0.08) + (coreCoveragePct * 0.06) + baseBonus;
 
   return {
@@ -4323,7 +4816,8 @@ function scoreAdvisorComboFast(m, p0, p1, p2, variantSlots, archSpec, fp) {
     isMelee, isRanged, fp
   );
 
-  return (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedCount * 4.0) + (met.dps / 1e8) + (baseHp / 1e8);
+  return (usableSat * 100.0) + (coreCoveragePct * 0.25) - (wastedCount * 4.0)
+    + (Math.log10(Math.max(1.0, met.dps)) * 0.15) + (Math.log10(Math.max(1.0, baseHp)) * 0.10);
 }
 
 /**
@@ -4452,7 +4946,7 @@ function renderAdvisorResults(results, evalLvl) {
       <div class="advisor-pet-item">
         <span class="advisor-slot-tag">${entry.lbl}</span>
         <span class="rarity-badge" style="background:${rCfg.color}; color:#121217;">${rCfg.name.toUpperCase()}</span>
-        <span>${formatItemSummary(entry.raw).replace(/^\[[^\]]+\]\s*/, "")}</span>
+        <span>${formatItemSummary(entry.raw, entry.lbl === "MOUNT").replace(/^\[[^\]]+\]\s*/, "")}</span>
       </div>
     `;
   }).join("");
@@ -4575,8 +5069,8 @@ function runBuildAdvisor() {
   }
 
   const evalFairyLvl = appState.fairy_lvl > 0 ? appState.fairy_lvl : 20.0;
-  const parsedMounts = mountsRaw.map(parseHybridItemDetails);
-  const parsedPets = petsRaw.map(parseHybridItemDetails);
+  const parsedMounts = mountsRaw.map(m => parseHybridItemDetails(m, true));
+  const parsedPets = petsRaw.map(p => parseHybridItemDetails(p, false));
 
   const advisorSpecs = Object.values(TARGET_BUILD_SPECS).filter(s => s.isAdvisorBuild);
   const results = [];
@@ -4604,6 +5098,7 @@ function syncConfigControlsFromState() {
   if (fairyTypeSelect) fairyTypeSelect.value = appState.fairy_type || "Lora";
   if (fairyInp) fairyInp.value = appState.fairy_lvl;
   if (auditChk) auditChk.checked = !!appState.forge_audit_enabled;
+  syncAscensionToggleUI();
 }
 
 function openImportExportModal() {
@@ -4633,6 +5128,19 @@ function handleJsonImport() {
     if (data.player_tech_tree && typeof data.player_tech_tree === 'object') {
       appState.player_tech_tree = data.player_tech_tree;
     }
+    if (data.clan_tech && typeof data.clan_tech === 'object') {
+      const clamp20 = (v) => Math.max(0, Math.min(parseInt(v, 10) || 0, 20));
+      appState.clan_tech = {
+        mountHp: clamp20(data.clan_tech.mountHp),
+        mountDmg: clamp20(data.clan_tech.mountDmg),
+        petHp: clamp20(data.clan_tech.petHp),
+        petDmg: clamp20(data.clan_tech.petDmg)
+      };
+    } else {
+      appState.clan_tech = { mountHp: 0, mountDmg: 0, petHp: 0, petDmg: 0 };
+    }
+    appState.mount_asc_lvl = Math.max(0, Math.min(3, parseInt(data.mount_asc_lvl, 10) || 0));
+    appState.pet_asc_lvl = Math.max(0, Math.min(3, parseInt(data.pet_asc_lvl, 10) || 0));
     if (data.ascension_calc && typeof data.ascension_calc === 'object') {
       appState.ascension_calc = data.ascension_calc;
     }
@@ -4756,6 +5264,29 @@ window.addEventListener('DOMContentLoaded', () => {
       updateUI();
     });
   }
+
+  // Global Mount & Pet Ascension switches (ASC 1 / ASC 2 / ASC 3, mutually exclusive per category)
+  document.querySelectorAll('.asc-toggle-chk').forEach(chk => {
+    chk.addEventListener('change', (e) => {
+      const el = e.target;
+      setAscensionToggle(el.dataset.kind, parseInt(el.dataset.lvl, 10), el.checked);
+    });
+  });
+
+  // Live auto-stats previews for Mount/Pet Level, Rarity, and Pet Type
+  const calibRaritySel = document.getElementById('calib-rarity-select');
+  const calibLvlInp = document.getElementById('inp-calib-lvl');
+  const calibPetTypeSel = document.getElementById('sel-calib-pet-type');
+  if (calibRaritySel) calibRaritySel.addEventListener('change', updateCalibAutoStatsPreview);
+  if (calibLvlInp) calibLvlInp.addEventListener('input', updateCalibAutoStatsPreview);
+  if (calibPetTypeSel) calibPetTypeSel.addEventListener('change', updateCalibAutoStatsPreview);
+
+  const storageRaritySel = document.getElementById('storage-rarity-select');
+  const storageLvlInp = document.getElementById('inp-storage-lvl');
+  const storagePetTypeSel = document.getElementById('sel-storage-pet-type');
+  if (storageRaritySel) storageRaritySel.addEventListener('change', updateStorageAutoStatsPreview);
+  if (storageLvlInp) storageLvlInp.addEventListener('input', updateStorageAutoStatsPreview);
+  if (storagePetTypeSel) storagePetTypeSel.addEventListener('change', updateStorageAutoStatsPreview);
 
   // Initialize 2-dropdown substat pickers for Calibration & Storage modals
   bindSubstatPairListeners('calib');

@@ -193,6 +193,123 @@ function buildPlayerTechBranches() {
 
 const PLAYER_TECH_BRANCHES = buildPlayerTechBranches();
 
+// --- Clan Tech Definitions (5% per level, 20 levels max each — compounds multiplicatively with Personal Tech) ---
+const CLAN_TECH_NODES = [
+  { key: "mountHp",  name: "Mount Health", iconType: "MountHealth",    personalKey: "MountHealth",    perLvl: 5, maxLvl: 20, unit: "%" },
+  { key: "mountDmg", name: "Mount Damage", iconType: "MountDamage",    personalKey: "MountDamage",    perLvl: 5, maxLvl: 20, unit: "%" },
+  { key: "petHp",    name: "Pet Health",   iconType: "PetBonusHealth", personalKey: "PetBonusHealth", perLvl: 5, maxLvl: 20, unit: "%" },
+  { key: "petDmg",   name: "Pet Damage",   iconType: "PetBonusDamage", personalKey: "PetBonusDamage", perLvl: 5, maxLvl: 20, unit: "%" }
+];
+
+function getDefaultClanTechState() {
+  const obj = {};
+  for (const n of CLAN_TECH_NODES) obj[n.key] = 0;
+  return obj;
+}
+
+function ensureClanTechState() {
+  if (!appState.clan_tech || typeof appState.clan_tech !== "object") {
+    appState.clan_tech = getDefaultClanTechState();
+  }
+  const ct = appState.clan_tech;
+  for (const n of CLAN_TECH_NODES) {
+    ct[n.key] = Math.max(0, Math.min(parseInt(ct[n.key], 10) || 0, n.maxLvl));
+  }
+  return ct;
+}
+
+function computeClanTechModifiers(clanState) {
+  const ct = clanState || ensureClanTechState();
+  const out = {};
+  for (const n of CLAN_TECH_NODES) {
+    out[n.key] = (ct[n.key] || 0) * n.perLvl;
+  }
+  return out;
+}
+
+function setClanTechLevel(key, targetLvl) {
+  const node = CLAN_TECH_NODES.find(n => n.key === key);
+  if (!node) return;
+  const ct = ensureClanTechState();
+  ct[key] = Math.max(0, Math.min(parseInt(targetLvl, 10) || 0, node.maxLvl));
+  saveState();
+  refreshTechTreeUI();
+  if (typeof updateUI === "function") updateUI();
+}
+
+function adjustClanTechLevel(key, delta) {
+  const ct = ensureClanTechState();
+  setClanTechLevel(key, (ct[key] || 0) + delta);
+}
+
+function quickFillClanTech(mode) {
+  const ct = ensureClanTechState();
+  for (const n of CLAN_TECH_NODES) {
+    ct[n.key] = mode === "max" ? n.maxLvl : 0;
+  }
+  saveState();
+  refreshTechTreeUI();
+  if (typeof updateUI === "function") updateUI();
+}
+
+function renderClanTechPanel(st) {
+  const container = document.getElementById("tech-tree-canvas");
+  if (!container) return;
+  const ct = ensureClanTechState();
+  const personalMods = computeTechModifiers(st);
+
+  const cardsHtml = CLAN_TECH_NODES.map(n => {
+    const cur = ct[n.key] || 0;
+    const isMaxed = cur >= n.maxLvl;
+    const clanPct = cur * n.perLvl;
+    const maxPct = n.maxLvl * n.perLvl;
+    const persPct = personalMods[n.personalKey] || 0;
+    const totalMult = (1.0 + persPct / 100.0) * (1.0 + clanPct / 100.0);
+    const totalBonusPct = (totalMult - 1.0) * 100.0;
+    const cardCls = isMaxed ? "clan-tech-card is-maxed" : (cur > 0 ? "clan-tech-card is-active" : "clan-tech-card");
+    const lvlText = isMaxed ? "Max" : `${cur}/${n.maxLvl}`;
+
+    return `
+      <div class="${cardCls}">
+        <div class="clan-tech-card-top">
+          <div class="clan-tech-icon-ring">${getTechNodeIconSvg(n.iconType)}</div>
+          <div class="clan-tech-meta">
+            <div class="clan-tech-name">${n.name}</div>
+            <div class="clan-tech-bonus-line">Clan Bonus: +${clanPct}% <span style="color:#7f8c8d; font-weight:600;">/ +${maxPct}% (+${n.perLvl}%/lvl)</span></div>
+            <div class="clan-tech-compound">Compounded w/ Personal (+${persPct}%): <b style="color:#7ef9df;">+${Number(totalBonusPct.toFixed(1))}% (${totalMult.toFixed(2)}x)</b></div>
+          </div>
+        </div>
+        <div class="clan-tech-slider-row">
+          <input type="range" class="clan-tech-range" min="0" max="${n.maxLvl}" step="1" value="${cur}" oninput="setClanTechLevel('${n.key}', this.value)">
+          <span class="clan-tech-lvl-badge">${lvlText}</span>
+        </div>
+        <div class="clan-tech-controls">
+          <button type="button" class="tech-ins-btn" onclick="setClanTechLevel('${n.key}', 0)" ${cur <= 0 ? "disabled" : ""}>0</button>
+          <button type="button" class="tech-ins-btn" onclick="adjustClanTechLevel('${n.key}', -1)" ${cur <= 0 ? "disabled" : ""}>−1</button>
+          <button type="button" class="tech-ins-btn btn-ins-plus" onclick="adjustClanTechLevel('${n.key}', 1)" ${isMaxed ? "disabled" : ""}>+1</button>
+          <button type="button" class="tech-ins-btn btn-ins-max" onclick="setClanTechLevel('${n.key}', ${n.maxLvl})" ${isMaxed ? "disabled" : ""}>Max</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="clan-tech-shell">
+      <div class="clan-tech-banner">
+        <div class="clan-tech-banner-text">
+          <span class="clan-tech-banner-title">🛡️ Clan Tech Bonuses (Mounts &amp; Pets)</span>
+          <span class="clan-tech-banner-sub">Each Clan Tech grants <b>+5% per level</b> (up to <b>+100%</b> at Lv. 20) and compounds multiplicatively with Personal Tech: <code>(1 + Personal%) × (1 + Clan%)</code>.</span>
+        </div>
+        <div class="clan-tech-quick-btns">
+          <button type="button" class="tech-q-btn q-zero" onclick="quickFillClanTech('zero')">Reset Clan</button>
+          <button type="button" class="tech-q-btn q-max" onclick="quickFillClanTech('max')">Max All (20)</button>
+        </div>
+      </div>
+      <div class="clan-tech-grid">${cardsHtml}</div>
+    </div>
+  `;
+}
+
 // UI State for Tech Tree Subpage
 let activeTechTab = "forge";
 let activeTechPlan = { steps: [], byKey: {}, totalCost: 0, totalTimeSec: 0 };
@@ -538,7 +655,7 @@ function getGoalWeightMap(goal) {
 
     for (let i = 0; i < 12; i++) {
       if (!appState.items[i]) continue;
-      const d = parseHybridItemDetails(appState.items[i]);
+      const d = parseHybridItemDetails(appState.items[i], i === 8);
       if (i < 8) {
         perSlotDmg[i] = d.baseDmg;
         perSlotHp[i] = d.baseHp;
@@ -797,6 +914,7 @@ function computeOptimalTechPath(maxAtomicSteps = 22) {
 
 function openTechTreePage() {
   ensurePlayerTechState();
+  ensureClanTechState();
   syncTechTreeControls();
 
   const header = document.getElementById("app-header");
@@ -824,6 +942,7 @@ function closeTechTreePage() {
   if (main) main.classList.remove("hidden");
   if (footer) footer.classList.remove("hidden");
 
+  if (typeof updateUI === "function") updateUI();
   window.scrollTo(0, 0);
 }
 
@@ -840,13 +959,29 @@ function syncTechTreeControls() {
 
 function refreshTechTreeUI() {
   const st = ensurePlayerTechState();
+  ensureClanTechState();
   activeTechPlan = computeOptimalTechPath(24);
-  if (!selectedTechNode || !PLAYER_TECH_BRANCHES[selectedTechNode.branch][selectedTechNode.id]) {
+  const isClanTab = activeTechTab === "clan";
+
+  const controlsShell = document.getElementById("tech-controls-shell");
+  const legendBar = document.getElementById("tech-stage-legend");
+  const inspectorBar = document.getElementById("tech-node-inspector");
+  if (controlsShell) controlsShell.classList.toggle("hidden", isClanTab);
+  if (legendBar) legendBar.classList.toggle("hidden", isClanTab);
+  if (inspectorBar) inspectorBar.classList.toggle("hidden", isClanTab);
+
+  renderTechTabsBadges(st, activeTechPlan);
+
+  if (isClanTab) {
+    renderClanTechPanel(st);
+    return;
+  }
+
+  if (!selectedTechNode || !PLAYER_TECH_BRANCHES[selectedTechNode.branch] || !PLAYER_TECH_BRANCHES[selectedTechNode.branch][selectedTechNode.id]) {
     const first = activeTechPlan.steps[0];
     selectedTechNode = first ? { branch: first.branch, id: first.node.id } : { branch: activeTechTab, id: 0 };
   }
   renderTechSummaryBanner(st, activeTechPlan);
-  renderTechTabsBadges(st, activeTechPlan);
   renderTechNextQueue(st, activeTechPlan);
   renderActiveTechBranchCanvas(activeTechTab, st, activeTechPlan);
   renderSelectedNodeInspector(st, activeTechPlan);
@@ -896,6 +1031,16 @@ function renderTechTabsBadges(st, plan) {
     const labels = { forge: "🔨 Forge", power: "⚔️ Power", skills: "🐾 Skills, Pets & Tech" };
     const badge = counts[bKey] > 0 ? ` <span class="tech-tab-green-dot">${counts[bKey]}</span>` : "";
     btn.innerHTML = `${labels[bKey]} <span class="tech-tab-pct">${pct}%</span>${badge}`;
+  }
+
+  const clanBtn = document.getElementById("btn-tech-tab-clan");
+  if (clanBtn) {
+    clanBtn.classList.toggle("active", activeTechTab === "clan");
+    const ct = ensureClanTechState();
+    const cSum = CLAN_TECH_NODES.reduce((s, n) => s + (ct[n.key] || 0), 0);
+    const cMax = CLAN_TECH_NODES.reduce((s, n) => s + n.maxLvl, 0);
+    const cPct = cMax > 0 ? ((cSum / cMax) * 100).toFixed(1) : "0.0";
+    clanBtn.innerHTML = `🛡️ Clan Tech <span class="tech-tab-pct">${cPct}%</span>`;
   }
 }
 
@@ -1201,22 +1346,27 @@ function renderSelectedNodeInspector(st, plan) {
 
 function resetAllPlayerTech() {
   const st = ensurePlayerTechState();
+  const ct = ensureClanTechState();
   st.forge.fill(0);
   st.power.fill(0);
   st.skills.fill(0);
+  for (const n of CLAN_TECH_NODES) ct[n.key] = 0;
   saveState();
   refreshTechTreeUI();
+  if (typeof updateUI === "function") updateUI();
 }
 
 function openTechImportExport() {
   const st = ensurePlayerTechState();
+  const ct = ensureClanTechState();
   const area = document.getElementById("tech-json-area");
   const panel = document.getElementById("tech-json-panel");
   if (!area || !panel) return;
   area.value = JSON.stringify({
     forge: st.forge,
     power: st.power,
-    skills: st.skills
+    skills: st.skills,
+    clan: ct
   });
   panel.classList.toggle("hidden");
 }
@@ -1228,6 +1378,7 @@ function applyTechJsonImport() {
     const raw = JSON.parse(area.value.trim());
     if (!raw || typeof raw !== "object") throw new Error("Invalid JSON");
     const st = ensurePlayerTechState();
+    const ct = ensureClanTechState();
 
     const treeSrc = raw.techTree && typeof raw.techTree === "object" ? raw.techTree : raw;
     const mapKeys = {
@@ -1262,6 +1413,15 @@ function applyTechJsonImport() {
       }
     }
 
+    const clanSrc = treeSrc.clan || treeSrc.clan_tech || raw.clan || raw.clan_tech;
+    if (clanSrc && typeof clanSrc === "object") {
+      for (const n of CLAN_TECH_NODES) {
+        if (clanSrc[n.key] !== undefined) {
+          ct[n.key] = Math.max(0, Math.min(parseInt(clanSrc[n.key], 10) || 0, n.maxLvl));
+        }
+      }
+    }
+
     for (const bKey of ["forge", "power", "skills"]) {
       const nodes = PLAYER_TECH_BRANCHES[bKey];
       for (const n of nodes) {
@@ -1275,6 +1435,7 @@ function applyTechJsonImport() {
     saveState();
     document.getElementById("tech-json-panel").classList.add("hidden");
     refreshTechTreeUI();
+    if (typeof updateUI === "function") updateUI();
   } catch (e) {
     alert("Error parsing Tech Tree JSON: " + e.message);
   }
@@ -1287,12 +1448,14 @@ window.addEventListener("DOMContentLoaded", () => {
   const btnBack = document.getElementById("btn-tech-back");
   if (btnBack) btnBack.addEventListener("click", closeTechTreePage);
 
-  for (const bKey of ["forge", "power", "skills"]) {
+  for (const bKey of ["forge", "power", "skills", "clan"]) {
     const tabBtn = document.getElementById(`btn-tech-tab-${bKey}`);
     if (tabBtn) {
       tabBtn.addEventListener("click", () => {
         activeTechTab = bKey;
-        selectedTechNode = { branch: bKey, id: 0 };
+        if (bKey !== "clan") {
+          selectedTechNode = { branch: bKey, id: 0 };
+        }
         refreshTechTreeUI();
       });
     }
@@ -1339,7 +1502,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
   window.addEventListener("resize", () => {
     const page = document.getElementById("tech-tree-page");
-    if (page && !page.classList.contains("hidden")) {
+    if (page && !page.classList.contains("hidden") && activeTechTab !== "clan") {
       drawTechTreeSvgEdges(activeTechTab, ensurePlayerTechState(), activeTechPlan);
     }
   });

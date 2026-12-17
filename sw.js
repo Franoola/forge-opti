@@ -1,11 +1,11 @@
-const CACHE_NAME = 'fm-opti-v24';
+const CACHE_NAME = 'fm-opti-v25';
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=24',
-  './app.js?v=24',
-  './tech_tree.js?v=24',
-  './ascension.js?v=24',
+  './style.css?v=25',
+  './app.js?v=25',
+  './tech_tree.js?v=25',
+  './ascension.js?v=25',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
