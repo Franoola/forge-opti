@@ -820,6 +820,10 @@ select:focus, input:focus, textarea:focus {
   gap: 10px;
 }
 
+.inputs-grid-2.single-col {
+  grid-template-columns: 1fr;
+}
+
 .inputs-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3364,6 +3368,10 @@ select:focus, input:focus, textarea:focus {
   margin-bottom: 2px;
   display: inline-block;
   width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Clan Tech Tab & Cards inside Tech Tree Page */

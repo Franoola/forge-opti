@@ -212,7 +212,7 @@ function calculateSlotSaturationMatch(itemsArr, targetBuildName) {
       if (m) {
         const val = parseFloat(m[1]);
         const tag = m[2];
-        if (['h', 'kh', 'mh', 'd', 'kd'].includes(tag)) continue;
+        if (['h', 'kh', 'mh', 'bh', 'th', 'd', 'kd', 'bd', 'td'].includes(tag)) continue;
         if (!rollsByTag[tag]) rollsByTag[tag] = [];
         rollsByTag[tag].push(val);
       }
@@ -249,10 +249,12 @@ const BPS = [
 ];
 
 const ITEM_RARITY_ORDER = Object.keys(ITEM_RARITIES);
-const CURRENT_NOTES_VERSION = 'v25';
+const CURRENT_NOTES_VERSION = 'v26';
 const NOTES_DISMISS_STORAGE_KEY = 'forge_master_dismissed_notes_v';
 const FORGE_GODROLL_THRESHOLD = 0.95;
 const FORGE_BASE_DROP_MAX_PCT = 0.15;
+// Forge Slots 1, 2, 7, 8 (indices 0, 1, 6, 7) are Base HP only; Slots 3, 4, 5, 6 (indices 2, 3, 4, 5) are Base DMG only
+const FORGE_HP_ONLY_SLOTS = new Set([0, 1, 6, 7]);
 
 // Verified 1vcian/fm Lv.1 Base DMG per Rarity (Base HP = 8 * Base DMG on every level)
 // Mount scaling: +0.6%/lvl (1.006^(L-1)); Pet scaling: +1.0%/lvl (1.01^(L-1))
@@ -279,6 +281,98 @@ const PET_TYPE_MULTIS = {
   "Damage":   { label: "Damage",   short: "DMG", dmg: 1.5, hp: 0.5 },
   "Health":   { label: "Health",   short: "HP",  dmg: 0.5, hp: 1.5 }
 };
+
+const PET_CATALOG_BY_RARITY = {
+  "Common": [
+    { name: "Dog", type: "Damage" },
+    { name: "Chicken", type: "Balanced" },
+    { name: "Cat", type: "Balanced" },
+    { name: "Mouse", type: "Balanced" },
+    { name: "Turtle", type: "Health" },
+    { name: "Snail", type: "Health" }
+  ],
+  "Rare": [
+    { name: "Spider", type: "Damage" },
+    { name: "Scorpion", type: "Damage" },
+    { name: "Ostrich", type: "Balanced" },
+    { name: "Hedgehog", type: "Health" },
+    { name: "Bear", type: "Health" }
+  ],
+  "Epic": [
+    { name: "Tiger", type: "Damage" },
+    { name: "Sabertooth", type: "Damage" },
+    { name: "Unicorn", type: "Balanced" },
+    { name: "Panda", type: "Health" },
+    { name: "Griffon", type: "Health" }
+  ],
+  "Legendary": [
+    { name: "Snake", type: "Damage" },
+    { name: "Kitsune", type: "Damage" },
+    { name: "Cerberus", type: "Health" }
+  ],
+  "Ultimate": [
+    { name: "Electry", type: "Damage" },
+    { name: "Enchanted Elk", type: "Balanced" },
+    { name: "Treant", type: "Health" }
+  ],
+  "Mythic": [
+    { name: "Spectral Tiger", type: "Damage" },
+    { name: "Dragon", type: "Balanced" },
+    { name: "Genie", type: "Health" }
+  ]
+};
+
+const PET_CATALOG_BY_NAME = {};
+for (const rName in PET_CATALOG_BY_RARITY) {
+  for (const pet of PET_CATALOG_BY_RARITY[rName]) {
+    PET_CATALOG_BY_NAME[pet.name.toLowerCase()] = { name: pet.name, type: pet.type, rarity: rName };
+  }
+}
+
+function resolvePetSelection(petVal, rarity = "Common") {
+  const raw = String(petVal || "").trim();
+  const low = raw.toLowerCase();
+  if (PET_CATALOG_BY_NAME[low]) {
+    return { petName: PET_CATALOG_BY_NAME[low].name, petType: PET_CATALOG_BY_NAME[low].type };
+  }
+  if (low === "balanced" || low === "damage" || low === "health") {
+    const typeKey = low.charAt(0).toUpperCase() + low.slice(1);
+    return { petName: null, petType: typeKey };
+  }
+  const list = PET_CATALOG_BY_RARITY[rarity] || PET_CATALOG_BY_RARITY.Common;
+  const first = list[0];
+  return first ? { petName: first.name, petType: first.type } : { petName: null, petType: "Balanced" };
+}
+
+function populatePetSelectForRarity(selectEl, rarity, preferredVal = null) {
+  if (!selectEl) return;
+  const rName = PET_CATALOG_BY_RARITY[rarity] ? rarity : "Common";
+  const list = PET_CATALOG_BY_RARITY[rName];
+
+  const prevVal = preferredVal !== null ? preferredVal : selectEl.value;
+  const prevInfo = resolvePetSelection(prevVal, rName);
+
+  selectEl.innerHTML = list.map(pet => {
+    const shortTag = PET_TYPE_MULTIS[pet.type] ? PET_TYPE_MULTIS[pet.type].short : pet.type;
+    return `<option value="${pet.name}">${pet.name} (${shortTag})</option>`;
+  }).join("");
+
+  // 1. Exact pet name match within this rarity
+  if (prevInfo.petName && list.some(p => p.name === prevInfo.petName)) {
+    selectEl.value = prevInfo.petName;
+    return;
+  }
+  // 2. Preserve archetype (Damage / Balanced / Health) if available in the newly chosen rarity
+  const sameType = list.find(p => p.type === prevInfo.petType);
+  if (sameType) {
+    selectEl.value = sameType.name;
+    return;
+  }
+  // 3. Fallback to first pet of this rarity
+  if (list.length > 0) {
+    selectEl.value = list[0].name;
+  }
+}
 
 // Exact Ascension multipliers: Asc 0 = 1x, Asc 1 = 50x, Asc 2 = 2,500x, Asc 3 = 125,000x
 const ASCENSION_STAT_MULTIS = [1, 50, 2500, 125000];
@@ -435,11 +529,12 @@ function computeHybridAutoBaseStats(isMount, rarity, level, petType = "Balanced"
 }
 
 /**
- * Extracts Rarity, Level (Lv1..Lv100), Pet Type (Balanced/Damage/Health), and substats from a Mount/Pet string.
+ * Extracts Rarity, Level (Lv1..Lv100), Pet Name & Type (Balanced/Damage/Health), and substats from a Mount/Pet string.
  */
 function parseHybridMeta(rawStr) {
   const { rarity, cleanStr } = parseItemRarity(rawStr || "", false);
   let level = null;
+  let petName = null;
   let petType = null;
   let hasLegacyBase = false;
   const substatParts = [];
@@ -452,6 +547,11 @@ function parseHybridMeta(rawStr) {
       const lvMatch = low.match(/^lv\.?\s*([0-9]+)$/);
       if (lvMatch) {
         level = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (PET_CATALOG_BY_NAME[low]) {
+        petName = PET_CATALOG_BY_NAME[low].name;
+        petType = PET_CATALOG_BY_NAME[low].type;
         continue;
       }
       if (low === "balanced" || low === "damage" || low === "health") {
@@ -472,6 +572,7 @@ function parseHybridMeta(rawStr) {
   return {
     rarity: rarity || null,
     level,
+    petName,
     petType: petType || "Balanced",
     hasExplicitType: petType !== null,
     hasLegacyBase,
@@ -508,8 +609,8 @@ function formatItemSummary(rawStr, isMount = null) {
   if (meta.level !== null) {
     const inferredMount = isMount !== null ? isMount : !meta.hasExplicitType;
     const auto = computeHybridAutoBaseStats(inferredMount, meta.rarity || "Common", meta.level, meta.petType);
-    const typeTag = !inferredMount ? ` ${PET_TYPE_MULTIS[meta.petType].short}` : "";
-    const parts = [`Lv.${meta.level}${typeTag}`, `${formatMetricValue(auto.baseHp)}h`, `${formatMetricValue(auto.baseDmg)}d`, ...meta.substatParts];
+    const petTag = !inferredMount ? ` ${meta.petName || PET_TYPE_MULTIS[meta.petType].short}` : "";
+    const parts = [`Lv.${meta.level}${petTag}`, `${formatMetricValue(auto.baseHp)}h`, `${formatMetricValue(auto.baseDmg)}d`, ...meta.substatParts];
     return `${rarityPrefix}${parts.join(", ")}`;
   }
   const formattedStats = formatDisplayItemString(meta.cleanStr);
@@ -613,6 +714,10 @@ function computeCoreStats(targetBuild) {
           const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
           if (lvMatch) {
             hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+            continue;
+          }
+          if (PET_CATALOG_BY_NAME[p]) {
+            hybridPetType = PET_CATALOG_BY_NAME[p].type;
             continue;
           }
           if (p === 'balanced' || p === 'damage' || p === 'health') {
@@ -882,6 +987,10 @@ function parseItemNumericFast(rawStr, isWeapon = false, hybridKind = null) {
       const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
       if (lvMatch) {
         hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (PET_CATALOG_BY_NAME[p]) {
+        hybridPetType = PET_CATALOG_BY_NAME[p].type;
         continue;
       }
       if (p === 'balanced' || p === 'damage' || p === 'health') {
@@ -2614,9 +2723,9 @@ function renderSlotButton(idx, slotAudit = null) {
     if (meta.level !== null) {
       const isMount = (idx === 8);
       const auto = computeHybridAutoBaseStats(isMount, meta.rarity || "Common", meta.level, meta.petType);
-      const metaLabel = isMount ? `Lv.${meta.level}` : `Lv.${meta.level} • ${PET_TYPE_MULTIS[meta.petType].short}`;
+      const metaLabel = isMount ? `Lv.${meta.level}` : `Lv.${meta.level} • ${meta.petName || PET_TYPE_MULTIS[meta.petType].short}`;
       const hybridLines = [
-        `<div class="slot-meta-tag">${metaLabel}</div>`,
+        `<div class="slot-meta-tag" title="${metaLabel}">${metaLabel}</div>`,
         `<div class="slot-stat">${formatMetricValue(auto.baseHp)}h</div>`,
         `<div class="slot-stat">${formatMetricValue(auto.baseDmg)}d</div>`
       ];
@@ -2852,13 +2961,15 @@ function readSubstatPairTokens(prefix) {
   return tokens;
 }
 
-function buildHybridAutoPreviewHtml(isMount, rarity, levelVal, petType, isLegacyWarning = false) {
+function buildHybridAutoPreviewHtml(isMount, rarity, levelVal, petSelection, isLegacyWarning = false) {
   const lvlRaw = parseInt(levelVal, 10);
   const lvl = isNaN(lvlRaw) ? 1 : Math.max(1, Math.min(100, lvlRaw));
-  const auto = computeHybridAutoBaseStats(isMount, rarity || "Common", lvl, petType || "Balanced");
-  const typeText = !isMount
-    ? `${auto.typeMulti.label} (${auto.typeMulti.dmg.toFixed(1)}x DMG / ${auto.typeMulti.hp.toFixed(1)}x HP) • `
-    : "";
+  const resolved = isMount ? { petName: null, petType: "Balanced" } : resolvePetSelection(petSelection, rarity || "Common");
+  const auto = computeHybridAutoBaseStats(isMount, rarity || "Common", lvl, resolved.petType);
+  const petDisplay = resolved.petName
+    ? `${resolved.petName} [${auto.typeMulti.label}: ${auto.typeMulti.dmg.toFixed(1)}x DMG / ${auto.typeMulti.hp.toFixed(1)}x HP]`
+    : `${auto.typeMulti.label} (${auto.typeMulti.dmg.toFixed(1)}x DMG / ${auto.typeMulti.hp.toFixed(1)}x HP)`;
+  const typeText = !isMount ? `${petDisplay} • ` : "";
   const persHp = auto.persHpPct.toFixed(0);
   const persDmg = auto.persDmgPct.toFixed(0);
   const clanHp = auto.clanHpPct.toFixed(0);
@@ -2902,7 +3013,7 @@ function updateCalibAutoStatsPreview() {
     isMount,
     rarity,
     lvlStr,
-    petTypeSel ? petTypeSel.value : "Balanced",
+    petTypeSel ? petTypeSel.value : "",
     calibHybridLegacyFlag
   );
 }
@@ -2915,7 +3026,10 @@ function clearCalibrationForm() {
   if (inpH) inpH.value = "";
   if (inpD) inpD.value = "";
   if (inpLvl) inpLvl.value = "";
-  if (selPetType) selPetType.value = "Balanced";
+  if (selPetType && currentCalibrationSlot !== null && currentCalibrationSlot >= 9) {
+    const rarity = document.getElementById('calib-rarity-select').value || "Common";
+    populatePetSelectForRarity(selPetType, rarity, "");
+  }
   calibHybridLegacyFlag = false;
   const sel1 = document.getElementById('sel-calib-sub-1');
   const sel2 = document.getElementById('sel-calib-sub-2');
@@ -2939,6 +3053,7 @@ function openCalibrationModal(idx) {
   const isWeapon = (idx === 5);
   const isHybrid = (idx >= 8);
   const isMount = (idx === 8);
+  const isForgeHpSlot = !isHybrid && FORGE_HP_ONLY_SLOTS.has(idx);
 
   let title = `Slot ${idx + 1}`;
   if (isWeapon) title = "Slot 6 (WEAPON)";
@@ -2950,12 +3065,18 @@ function openCalibrationModal(idx) {
   const wpSection = document.getElementById('calib-weapon-toggle');
   wpSection.classList.toggle('hidden', !isWeapon);
 
-  // Toggle Forge Base HP/DMG vs Mount/Pet Level+Type controls
+  // Toggle Forge Base HP (Slots 1,2,7,8) / Base DMG (Slots 3,4,5,6) vs Mount/Pet Level+Pet controls
   const forgeBaseGroup = document.getElementById('calib-forge-base-inputs');
+  const hpGroup = document.getElementById('calib-hp-group');
+  const dmgGroup = document.getElementById('calib-dmg-group');
   const hybridLvlGroup = document.getElementById('calib-hybrid-level-inputs');
+  const hybridGrid = document.getElementById('calib-hybrid-inputs-grid');
   const petTypeGroup = document.getElementById('calib-pet-type-group');
   if (forgeBaseGroup) forgeBaseGroup.classList.toggle('hidden', isHybrid);
+  if (hpGroup) hpGroup.classList.toggle('hidden', isHybrid || !isForgeHpSlot);
+  if (dmgGroup) dmgGroup.classList.toggle('hidden', isHybrid || isForgeHpSlot);
   if (hybridLvlGroup) hybridLvlGroup.classList.toggle('hidden', !isHybrid);
+  if (hybridGrid) hybridGrid.classList.toggle('single-col', isMount);
   if (petTypeGroup) petTypeGroup.classList.toggle('hidden', isMount);
 
   // Parse existing data
@@ -2993,25 +3114,29 @@ function openCalibrationModal(idx) {
     const selPetType = document.getElementById('sel-calib-pet-type');
     if (meta.level !== null) {
       if (inpLvl) inpLvl.value = String(meta.level);
-      if (selPetType) selPetType.value = meta.petType;
+      if (!isMount && selPetType) {
+        populatePetSelectForRarity(selPetType, raritySelect.value, meta.petName || meta.petType);
+      }
     } else {
       if (inpLvl) inpLvl.value = "1";
-      if (selPetType) selPetType.value = "Balanced";
+      if (!isMount && selPetType) {
+        populatePetSelectForRarity(selPetType, raritySelect.value, meta.petName || meta.petType);
+      }
       if (raw && meta.hasLegacyBase) calibHybridLegacyFlag = true;
     }
     updateCalibAutoStatsPreview();
   } else {
-    // Populate Base HP & Base DMG for Forge Slots 1-8
+    // Populate Base HP (Slots 1,2,7,8) or Base DMG (Slots 3,4,5,6)
     const parts = cleanStr.split(",").map(p => p.trim());
     for (const p of parts) {
       const m = p.toLowerCase().match(/^([0-9.]+)([a-z]+)$/);
       if (m) {
         const val = parseFloat(m[1]);
         const tag = m[2];
-        if (['h', 'kh', 'mh', 'bh', 'th'].includes(tag)) {
+        if (isForgeHpSlot && ['h', 'kh', 'mh', 'bh', 'th'].includes(tag)) {
           const mult = tag === 'th' ? 1e12 : (tag === 'bh' ? 1e9 : (tag === 'mh' ? 1e6 : (tag === 'kh' ? 1e3 : 1.0)));
           document.getElementById('inp-calib-h').value = formatMetricValue(val * mult);
-        } else if (['d', 'kd', 'bd', 'td'].includes(tag)) {
+        } else if (!isForgeHpSlot && ['d', 'kd', 'bd', 'td'].includes(tag)) {
           const mult = tag === 'td' ? 1e12 : (tag === 'bd' ? 1e9 : (tag === 'kd' ? 1e3 : 1.0));
           document.getElementById('inp-calib-d').value = formatMetricValue(val * mult);
         }
@@ -3053,16 +3178,17 @@ function constructItemStringFromCalibrationForm(isWeapon, isHybrid) {
     const parts = [rarity];
     if (!isMount) {
       const petTypeSel = document.getElementById('sel-calib-pet-type');
-      const petType = (petTypeSel && PET_TYPE_MULTIS[petTypeSel.value]) ? petTypeSel.value : "Balanced";
-      parts.push(petType);
+      const resolved = resolvePetSelection(petTypeSel ? petTypeSel.value : "", rarity);
+      parts.push(resolved.petName || resolved.petType);
     }
     parts.push(`Lv${lvl}`);
     parts.push(...substatTokens);
     return parts.join(", ");
   }
 
-  const hVal = parseMetricValue(document.getElementById('inp-calib-h').value);
-  const dVal = parseMetricValue(document.getElementById('inp-calib-d').value);
+  const isForgeHpSlot = FORGE_HP_ONLY_SLOTS.has(currentCalibrationSlot);
+  const hVal = isForgeHpSlot ? parseMetricValue(document.getElementById('inp-calib-h').value) : 0;
+  const dVal = !isForgeHpSlot ? parseMetricValue(document.getElementById('inp-calib-d').value) : 0;
 
   if (hVal <= 0 && dVal <= 0 && substatTokens.length === 0) {
     return "";
@@ -3079,8 +3205,8 @@ function constructItemStringFromCalibrationForm(isWeapon, isHybrid) {
     parts.push(rarity);
   }
 
-  if (hVal > 0) parts.push(`${Math.round(hVal)}h`);
-  if (dVal > 0) parts.push(`${Math.round(dVal)}d`);
+  if (isForgeHpSlot && hVal > 0) parts.push(`${Math.round(hVal)}h`);
+  if (!isForgeHpSlot && dVal > 0) parts.push(`${Math.round(dVal)}d`);
   parts.push(...substatTokens);
 
   return parts.join(", ");
@@ -3962,7 +4088,7 @@ function createStorageItemRow(itemStr, idx, isMount) {
   let formatted = "";
   if (meta.level !== null) {
     const auto = computeHybridAutoBaseStats(isMount, rCfg.name, meta.level, meta.petType);
-    const typeTag = !isMount ? ` • ${PET_TYPE_MULTIS[meta.petType].short}` : "";
+    const typeTag = !isMount ? ` • ${meta.petName || PET_TYPE_MULTIS[meta.petType].short}` : "";
     const metaTag = `<span class="slot-meta-tag" style="margin-right:6px; margin-bottom:0;">Lv.${meta.level}${typeTag}</span>`;
     const statParts = [`${formatMetricValue(auto.baseHp)}h`, `${formatMetricValue(auto.baseDmg)}d`, ...meta.substatParts.map(formatDisplayToken)];
     formatted = `${metaTag}${statParts.join(", ")}`;
@@ -4008,7 +4134,7 @@ function updateStorageAutoStatsPreview() {
     isMount,
     rarity,
     inpLvl ? inpLvl.value : "1",
-    selType ? selType.value : "Balanced",
+    selType ? selType.value : "",
     isLegacy
   );
 }
@@ -4018,7 +4144,9 @@ function openStorageItemEdit(idx, isMount) {
   const itemType = isMount ? "Mount" : "Pet";
   document.getElementById('storage-item-modal-title').textContent = `${isEdit ? "Edit" : "Add"} ${itemType}`;
 
+  const storageGrid = document.getElementById('storage-hybrid-inputs-grid');
   const petTypeGroup = document.getElementById('storage-pet-type-group');
+  if (storageGrid) storageGrid.classList.toggle('single-col', isMount);
   if (petTypeGroup) petTypeGroup.classList.toggle('hidden', isMount);
 
   // Populate pet rarities
@@ -4032,10 +4160,10 @@ function openStorageItemEdit(idx, isMount) {
   const inpLvl = document.getElementById('inp-storage-lvl');
   const selPetType = document.getElementById('sel-storage-pet-type');
   if (inpLvl) inpLvl.value = "1";
-  if (selPetType) selPetType.value = "Balanced";
 
   let loadedCleanStr = "";
   let isLegacy = false;
+  let preferredPet = "";
   if (isEdit) {
     const raw = isMount ? appState.mount_storage[idx] : appState.pet_storage[idx];
     const meta = parseHybridMeta(raw || "");
@@ -4045,10 +4173,14 @@ function openStorageItemEdit(idx, isMount) {
     }
     if (meta.level !== null) {
       if (inpLvl) inpLvl.value = String(meta.level);
-      if (selPetType) selPetType.value = meta.petType;
+      preferredPet = meta.petName || meta.petType;
     } else if (raw && meta.hasLegacyBase) {
       isLegacy = true;
     }
+  }
+
+  if (!isMount && selPetType) {
+    populatePetSelectForRarity(selPetType, raritySelect.value, preferredPet);
   }
 
   currentStorageItem = { idx, isMount, isLegacy };
@@ -4061,12 +4193,13 @@ function saveStorageItem() {
   if (!currentStorageItem) return;
   const parts = [];
   const rarity = document.getElementById('storage-rarity-select').value || "Common";
-  parts.push(PET_RARITIES[rarity] ? rarity : "Common");
+  const rName = PET_RARITIES[rarity] ? rarity : "Common";
+  parts.push(rName);
 
   if (!currentStorageItem.isMount) {
     const selPetType = document.getElementById('sel-storage-pet-type');
-    const petType = (selPetType && PET_TYPE_MULTIS[selPetType.value]) ? selPetType.value : "Balanced";
-    parts.push(petType);
+    const resolved = resolvePetSelection(selPetType ? selPetType.value : "", rName);
+    parts.push(resolved.petName || resolved.petType);
   }
 
   const inpLvl = document.getElementById('inp-storage-lvl');
@@ -4408,6 +4541,10 @@ function parseHybridItemDetails(rawStr, isMount = false) {
       const lvMatch = p.match(/^lv\.?\s*([0-9]+)$/);
       if (lvMatch) {
         hybridLevel = Math.max(1, Math.min(100, parseInt(lvMatch[1], 10) || 1));
+        continue;
+      }
+      if (PET_CATALOG_BY_NAME[p]) {
+        hybridPetType = PET_CATALOG_BY_NAME[p].type;
         continue;
       }
       if (p === "balanced" || p === "damage" || p === "health") {
@@ -5273,18 +5410,32 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Live auto-stats previews for Mount/Pet Level, Rarity, and Pet Type
+  // Live auto-stats previews & rarity-filtered Pet dropdowns
   const calibRaritySel = document.getElementById('calib-rarity-select');
   const calibLvlInp = document.getElementById('inp-calib-lvl');
   const calibPetTypeSel = document.getElementById('sel-calib-pet-type');
-  if (calibRaritySel) calibRaritySel.addEventListener('change', updateCalibAutoStatsPreview);
+  if (calibRaritySel) {
+    calibRaritySel.addEventListener('change', () => {
+      if (currentCalibrationSlot !== null && currentCalibrationSlot >= 9 && calibPetTypeSel) {
+        populatePetSelectForRarity(calibPetTypeSel, calibRaritySel.value);
+      }
+      updateCalibAutoStatsPreview();
+    });
+  }
   if (calibLvlInp) calibLvlInp.addEventListener('input', updateCalibAutoStatsPreview);
   if (calibPetTypeSel) calibPetTypeSel.addEventListener('change', updateCalibAutoStatsPreview);
 
   const storageRaritySel = document.getElementById('storage-rarity-select');
   const storageLvlInp = document.getElementById('inp-storage-lvl');
   const storagePetTypeSel = document.getElementById('sel-storage-pet-type');
-  if (storageRaritySel) storageRaritySel.addEventListener('change', updateStorageAutoStatsPreview);
+  if (storageRaritySel) {
+    storageRaritySel.addEventListener('change', () => {
+      if (currentStorageItem && !currentStorageItem.isMount && storagePetTypeSel) {
+        populatePetSelectForRarity(storagePetTypeSel, storageRaritySel.value);
+      }
+      updateStorageAutoStatsPreview();
+    });
+  }
   if (storageLvlInp) storageLvlInp.addEventListener('input', updateStorageAutoStatsPreview);
   if (storagePetTypeSel) storagePetTypeSel.addEventListener('change', updateStorageAutoStatsPreview);
 

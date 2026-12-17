@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#181820">
   <title>Forge Master Optimizer (Web & Mobile)</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
 </head>
 <body>
@@ -282,32 +282,28 @@
           <select id="calib-rarity-select"></select>
         </div>
 
-        <!-- Base Flat HP and DMG (Forge Slots 1-8 only, supports k/m/b/t) -->
-        <div id="calib-forge-base-inputs" class="inputs-grid-2">
-          <div class="field-group">
+        <!-- Base Flat HP (Slots 1, 2, 7, 8) or DMG (Slots 3, 4, 5, 6) -->
+        <div id="calib-forge-base-inputs" class="inputs-grid-2 single-col">
+          <div id="calib-hp-group" class="field-group">
             <label for="inp-calib-h">Base HP [e.g. 20k, 1.8m]</label>
             <input type="text" id="inp-calib-h" class="calib-input" placeholder="0">
           </div>
-          <div class="field-group">
+          <div id="calib-dmg-group" class="field-group">
             <label for="inp-calib-d">Base DMG [e.g. 20k, 1.3m]</label>
             <input type="text" id="inp-calib-d" class="calib-input" placeholder="0">
           </div>
         </div>
 
-        <!-- Auto-Scaled Mount & Pet Level + Pet Type (Slots 9-12 only) -->
+        <!-- Auto-Scaled Mount & Pet Level + Pet Name Selector (Slots 9-12 only) -->
         <div id="calib-hybrid-level-inputs" class="hybrid-level-section hidden">
-          <div class="inputs-grid-2">
+          <div id="calib-hybrid-inputs-grid" class="inputs-grid-2">
             <div class="field-group">
               <label for="inp-calib-lvl">Level (1–100)</label>
               <input type="number" id="inp-calib-lvl" class="calib-input" min="1" max="100" step="1" inputmode="numeric" placeholder="1">
             </div>
             <div id="calib-pet-type-group" class="field-group">
-              <label for="sel-calib-pet-type">Pet Type</label>
-              <select id="sel-calib-pet-type">
-                <option value="Balanced">Balanced (1.0x DMG / 1.0x HP)</option>
-                <option value="Damage">Damage (1.5x DMG / 0.5x HP)</option>
-                <option value="Health">Health (0.5x DMG / 1.5x HP)</option>
-              </select>
+              <label for="sel-calib-pet-type">Pet</label>
+              <select id="sel-calib-pet-type"></select>
             </div>
           </div>
           <div id="calib-auto-stats-preview" class="auto-stats-preview"></div>
@@ -639,18 +635,14 @@
         </div>
 
         <div class="hybrid-level-section">
-          <div class="inputs-grid-2">
+          <div id="storage-hybrid-inputs-grid" class="inputs-grid-2">
             <div class="field-group">
               <label for="inp-storage-lvl">Level (1–100)</label>
               <input type="number" id="inp-storage-lvl" class="storage-input" min="1" max="100" step="1" inputmode="numeric" placeholder="1">
             </div>
             <div id="storage-pet-type-group" class="field-group">
-              <label for="sel-storage-pet-type">Pet Type</label>
-              <select id="sel-storage-pet-type">
-                <option value="Balanced">Balanced (1.0x DMG / 1.0x HP)</option>
-                <option value="Damage">Damage (1.5x DMG / 0.5x HP)</option>
-                <option value="Health">Health (0.5x DMG / 1.5x HP)</option>
-              </select>
+              <label for="sel-storage-pet-type">Pet</label>
+              <select id="sel-storage-pet-type"></select>
             </div>
           </div>
           <div id="storage-auto-stats-preview" class="auto-stats-preview"></div>
@@ -764,7 +756,7 @@
           <h5 style="color:#2ecc71; margin-top: 10px; font-size: 0.88rem;">2. Equipment Calibration, Locking &amp; Godroll Detection (Slots 1–8)</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
             <li>Forge equipment slots are laid out in a <b>5 + 3</b> grid on desktop (<code>S1–S5</code> top row, <code>S6–S8</code> bottom row). Click any slot to enter its stats, rarity, or simulate a newly forged drop.</li>
-            <li><b>Rarity Tiers &amp; Metric Inputs:</b> Assign an Era/Rarity tier (Primitive through Divine). Flat Base HP and Base DMG accept raw numbers or shorthand suffixes (e.g. <code>20k</code>, <code>1.3m</code>). Pick up to 2 mutually-exclusive substats via dropdowns.</li>
+            <li><b>Rarity Tiers &amp; Slot-Specific Metric Inputs:</b> Assign an Era/Rarity tier (Primitive through Divine). Slots <code>S1, S2, S7, S8</code> show only <b>Base HP</b>, while Slots <code>S3, S4, S5, S6</code> show only <b>Base DMG</b> (supporting raw numbers or shorthand suffixes like <code>20k</code>, <code>1.3m</code>). Pick up to 2 mutually-exclusive substats via dropdowns.</li>
             <li><b>Slot 6 (Dedicated Weapon):</b> Toggle between <b>⚔️ MELEE [M]</b> and <b>🏹 RANGED [R]</b>. Incompatible damage stats are automatically zeroed out.</li>
             <li><b>🔒 Forge Slot Locking (Bottom-Right Padlock):</b> Click the padlock on any equipped Forge card (<code>S1–S8</code>) to lock it as an endgame keeper. Locking subtracts its 2 substats (by slot count) from your 24-slot Target Build pool and displays a live <b>Remaining Target Pool</b> bar showing which stats you still need to craft.</li>
             <li><b>⚡ Simulate Swap (Unified Simulator + StorageSim):</b> Tests your candidate item across your Mount &amp; Pet Storage in one click — showing immediate DPS/HPS/LS impact, Safe (<code>LS &ge; 30%</code>) vs Glass-Cannon options, Immediate Quality Score, exact pet/mount swap diffs, and a 1-click equip button.</li>
@@ -774,7 +766,7 @@
 
           <h5 style="color:#9b59b6; margin-top: 10px; font-size: 0.88rem;">3. Mount &amp; Pets Auto-Scaling, Ascension Switches &amp; Storage Optimizer</h5>
           <ul style="padding-left: 20px; margin-top: 4px; margin-bottom: 8px;">
-            <li><b>Auto-Calculated Base Stats (No Manual HP/DMG):</b> Mount and Pet Base HP &amp; Base DMG are computed automatically from <b>Rarity</b> (Common through Mythic), <b>Level (1–100)</b>, <b>Pet Type</b> (<code>Balanced</code> 1.0x/1.0x, <code>Damage</code> 1.5x DMG / 0.5x HP, or <code>Health</code> 0.5x DMG / 1.5x HP), your <b>Personal Tech</b> + <b>Clan Tech</b> bonuses, and global <b>Ascension</b> switches. Legacy flat-stat items remain backward-compatible until edited.</li>
+            <li><b>Auto-Calculated Base Stats (Rarity-Filtered Pet Names):</b> Mount and Pet Base HP &amp; Base DMG are computed automatically from <b>Rarity</b> (Common through Mythic), <b>Level (1–100)</b>, the selected <b>Pet</b> (filtered to pets of that rarity — automatically applying each pet's <code>Damage</code> 1.5x/0.5x, <code>Balanced</code> 1.0x/1.0x, or <code>Health</code> 0.5x/1.5x scaling), your <b>Personal Tech</b> + <b>Clan Tech</b> bonuses, and global <b>Ascension</b> switches. Legacy flat-stat items remain backward-compatible until edited.</li>
             <li><b>Global ASC 1 / ASC 2 / ASC 3 Switches:</b> Use the toggle strip in the <b>MOUNT &amp; PETS</b> section to set your Mount Ascension and Pet Ascension tiers independently (<code>ASC 0 = 1x</code>, <code>ASC 1 = 50x</code>, <code>ASC 2 = 2,500x</code>, <code>ASC 3 = 125,000x</code>). Stats on equipped cards, Storage rows, Hero DPS/HPS, and all optimizers recalculate instantly.</li>
             <li><b>Storage Optimizer:</b> Click <b>⚡ STORAGE OPTIMIZER</b> and add <b>all</b> your usable mounts and pets (including currently equipped ones) via <b>+ Add Mount</b> / <b>+ Add Pet</b>. Click <b>⚡ RUN OPTIMIZER</b> to test combinations of <code>1 Mount + 3 Pets</code> against your equipped Forge gear — surfacing the best <b>Safe Loadout (LS &ge; 30%)</b> plus any higher-DPS <b>Glass-Cannon (LS &lt; 30%)</b> option.</li>
           </ul>
@@ -865,31 +857,23 @@
         <button class="btn-close btn-close-modal">✕</button>
       </div>
       <div class="modal-body" style="font-size: 0.85rem; line-height: 1.5; color: #ecf0f1;">
-        <div class="patch-notes-version">Clan Tech Tab, Auto-Scaled Mount &amp; Pet Stats &amp; Global ASC Switches</div>
+        <div class="patch-notes-version">Slot-Specific Forge HP/DMG Inputs &amp; Rarity-Filtered Pet Name Selector</div>
         <ul class="patch-notes-list">
           <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🛡️ Clan Tech Tab in Tech Tree</b></div>
-            <div>Added a new <b>🛡️ Clan Tech</b> tab inside <b>🌳 TECH TREE</b> with 4 Clan Techs: <b>Mount Health</b>, <b>Mount Damage</b>, <b>Pet Health</b>, and <b>Pet Damage</b> (<code>+5%</code> per level, <b>20 levels max = +100%</b> each). Bonuses compound multiplicatively with Personal Tech: <code>(1 + Personal%) &times; (1 + Clan%)</code> and sync via both main JSON and Tree JSON.</div>
-          </li>
-          <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🌟 Global Mount &amp; Pet Ascension Switches (ASC 1 / ASC 2 / ASC 3)</b></div>
-            <div>Added dedicated toggle switches in the <b>MOUNT &amp; PETS</b> section for Mount Ascension and Pet Ascension (mutually exclusive per category: <code>ASC 0 = 1x</code>, <code>ASC 1 = 50x</code>, <code>ASC 2 = 2,500x</code>, <code>ASC 3 = 125,000x</code>). Toggling immediately rescales all Mount/Pet stats, Hero DPS/HPS, and optimizer calculations.</div>
-          </li>
-          <li class="patch-item patch-new">
-            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🐾 Pet Type Selector &amp; Live Base Stat Preview</b></div>
-            <div>Added a <b>Pet Type</b> selector (<code>Balanced</code> 1.0x/1.0x, <code>Damage</code> 1.5x DMG / 0.5x HP, <code>Health</code> 0.5x DMG / 1.5x HP) and a live calculated <b>HP / DMG preview</b> showing active Personal Tech, Clan Tech, and Ascension multipliers while editing any Mount or Pet.</div>
+            <div class="patch-item-head"><span class="patch-tag">Added</span> <b>🐾 Pet Name Selector Filtered by Rarity</b></div>
+            <div>Replaced the generic Pet Type list with real in-game pet names filtered dynamically by the selected Rarity across both <b>Storage</b> and <b>Slots 10–12</b>: <b>Common</b> (Dog, Chicken, Cat, Mouse, Turtle, Snail), <b>Rare</b> (Spider, Scorpion, Ostrich, Hedgehog, Bear), <b>Epic</b> (Tiger, Sabertooth, Unicorn, Panda, Griffon), <b>Legendary</b> (Snake, Kitsune, Cerberus), <b>Ultimate</b> (Electry, Enchanted Elk, Treant), and <b>Mythic</b> (Spectral Tiger, Dragon, Genie).</div>
           </li>
           <li class="patch-item patch-changed">
-            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>📐 Automatic Level-Based Mount &amp; Pet Scaling (Lv. 1–100)</b></div>
-            <div>Mount and Pet Base HP &amp; Base DMG are now automatically derived from exact in-game Rarity &amp; Level curves (<code>1.006^(L-1)</code> for Mounts, <code>1.01^(L-1)</code> for Pets, <code>HP = 8 &times; DMG</code>) across both <b>Storage</b> and <b>Slot Calibration (9–12)</b>. Legacy flat-stat Mounts &amp; Pets remain fully supported until re-saved, and Forge Slots <code>S1–S8</code> keep manual Base HP &amp; DMG inputs unchanged.</div>
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>🛡️ Slot-Specific Base HP &amp; Base DMG Inputs (Slots 1–8)</b></div>
+            <div>Forge Calibration now displays only the single applicable base stat for each slot: <b>Base HP only</b> on Slots <code>S1, S2, S7, S8</code> and <b>Base DMG only</b> on Slots <code>S3, S4, S5, S6 (Weapon)</code>.</div>
           </li>
           <li class="patch-item patch-changed">
-            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>⚡ High-Ascension Number Formatting &amp; Scale-Invariant Scoring</b></div>
-            <div>Upgraded DPS, HPS, Base HP/DMG displays to compact <code>B / T / Q</code> notation for high Ascension values, and made Build Advisor &amp; Pareto pruning tie-breakers scale-invariant across <code>ASC 0–3</code>.</div>
+            <div class="patch-item-head"><span class="patch-tag">Changed</span> <b>🏷️ Pet Name Display on Cards &amp; Storage Rows</b></div>
+            <div>Equipped Pet cards, Storage list rows, swap diffs, and live stat previews now show the chosen Pet's name alongside its Level and exact Damage/Balanced/Health scaling (fully backward-compatible with previously saved generic-type pets).</div>
           </li>
           <li class="patch-item patch-removed">
-            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Manual Base HP &amp; Base DMG Inputs for Mounts and Pets</b></div>
-            <div>Removed manual Base HP and Base DMG text boxes from Mount &amp; Pet Add/Edit modals in Storage and Slots <code>9–12</code> Calibration, replacing them with the faster <b>Level (1–100)</b> and <b>Pet Type</b> selectors.</div>
+            <div class="patch-item-head"><span class="patch-tag">Removed</span> <b>Unused Base Stat Inputs on Forge Slots &amp; Generic Pet Type Dropdown</b></div>
+            <div>Removed Base DMG from HP-only Forge slots (<code>S1, S2, S7, S8</code>), removed Base HP from DMG-only Forge slots (<code>S3–S6</code>), and replaced the generic Balanced/Damage/Health dropdown with the rarity-filtered Pet Name picker.</div>
           </li>
         </ul>
       </div>
@@ -941,8 +925,8 @@
     </div>
   </div>
 
-  <script src="app.js?v=25"></script>
-  <script src="tech_tree.js?v=25"></script>
-  <script src="ascension.js?v=25"></script>
+  <script src="app.js?v=26"></script>
+  <script src="tech_tree.js?v=26"></script>
+  <script src="ascension.js?v=26"></script>
 </body>
 </html>
